@@ -48,19 +48,20 @@ const MANIFEST = {
   'flow.js': [
     '_enterFirstSlot', '_nextHand', '_noAnim', '_noLegalBet', '_resultPanel', '_skipHand',
     '_skipUnbettable', '_submitBorrow', '_submitClient', '_unstickBetPhase', 'advanceTo', 'goTo',
-    'navRender', 'render', 'restoreHistory', 'resultAdvanceBtn', 'startGame', 'updateChipDisplay', 'watchForUpdates',
+    'navRender', 'render', 'restoreHistory', 'resultAdvanceBtn', 'startGame', 'updateChipDisplay', 'watchForUpdates', '_fitModBanner',
   ],
   'game.js': [],
   'gametext.js': [
     'ABOUT_GAMBDLE', 'DONATE', 'INFO_SECTIONS', 'POPUP_ENABLED', 'POPUP_MESSAGES', 'STATUS_HINT',
-    'TUTORIAL_OFF_NOTE', 'TUTORIAL_TIPS', 'WHATS_NEW', 'buildShareText',
+    'TUTORIAL_OFF_NOTE', 'TUTORIAL_TIPS', 'WHATS_NEW', 'buildShareText', 'STATUS_PHASE_HINT',
   ],
   'icons.js': ['icon'],
   'ladder.js': [
     'LADDER_MULTS', 'ladCall', 'ladCallCorrect', 'ladCashOut', 'ladderAward', 'ladderMode', 'ladMaxStake',
     'ladPotAt', 'ladRankVal', 'ladStakeCommit', 'resetLadderRun', 'resolveLadder', 'screenLadder',
   ],
-  'menus.js': ['applyPrefs', 'closeDropdowns', 'getPref', 'setPref', 'showActiveModInfo', 'toggleMenu', 'togglePref'],
+  'menus.js': ['applyPrefs', 'closeDropdowns', 'getPref', 'setPref', 'showActiveModInfo', 'toggleMenu', 'togglePref', 'showFeedbackDialog', 'useClassicStyle',
+  ],
   'net.js': ['sbConfigured', 'sbFetch', 'sbJson'],
   'modifiers.js': ['CYCLE_ORDER', 'DAILY_MODIFIERS', 'DAILY_SEED_OVERRIDES', 'PRESET_MODIFIERS'],
   'poker-eval.js': ['bestOf7', 'cardNum', 'handScore', 'rankPoker'],
@@ -85,7 +86,7 @@ const MANIFEST = {
     '_isMobile', '_openInfoModal', '_openWindow', '_reapplyDragPos', '_recenterBtnHTML',
     '_runTutorial', '_testTutorial', '_updateBalloonPosition', 'devToggleTestTutorial',
     'initWindowDrag', 'openModal', 'showAbout', 'showDonate', 'showInfo', 'showPopup', 'showProfile',
-    'snapWindowToOrigin', 'toggleTutorial',
+    'snapWindowToOrigin', 'toggleTutorial', 'dismissPopup',
   ],
 };
 

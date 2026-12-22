@@ -80,8 +80,15 @@ describe('statusBar — per-screen hints', () => {
   });
 
   it('bj / uth / roulette show their game hints', () => {
-    assert(barFor('bj').includes('Blackjack · Choose action.'), 'bj hint');
-    assert(barFor('uth').includes("Hold'em · Choose action."), 'uth hint');
+    const bj = S.bjPhase, uth = S.uthPhase;
+    try {
+      S.bjPhase = 'play'; S.uthPhase = 'flop';
+      assert(barFor('bj').includes('Blackjack · Choose action.'), 'bj hint');
+      assert(barFor('uth').includes("Hold'em · Choose action."), 'uth hint');
+      S.bjPhase = 'bet'; S.uthPhase = 'result';
+      assert(barFor('bj').includes('Blackjack · Place your bet.'), 'bj bet hint');
+      assert(barFor('uth').includes("Hold'em · Hand finished."), 'uth result hint');
+    } finally { S.bjPhase = bj; S.uthPhase = uth; }
     assert(barFor('roulette').includes('Roulette · Place a bet.'), 'roulette hint');
   });
 

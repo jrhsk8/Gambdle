@@ -83,7 +83,7 @@ function screenDevStats() {
   return `${hdr('Dev Stats · Day #' + S.day)}
   <div class="panel" style="text-align:center">
     <div style="font-family:var(--btn-f);font-size:1.6rem;color:var(--gold-hi);margin-bottom:2px">Day #${S.day} Stats</div>
-    <div style="font-size:0.72rem;color:var(--shadow);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Seed ${seed}</div>
+    <div style="font-size:0.72rem;color:var(--shadow);margin-bottom:8px">Seed ${seed}</div>
     <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:0.72rem;color:var(--shadow);letter-spacing:.05em;margin-bottom:8px;cursor:pointer">
       <input type="checkbox" ${_statsCapOn ? 'checked' : ''} onclick="toggleStatsCap()" style="width:14px;height:14px;accent-color:var(--gold)">
       Ignore scores over 100k
@@ -214,7 +214,7 @@ function screenRetention() {
   return `${hdr('Retention · Day #' + S.day)}
   <div class="panel" style="text-align:center">
     <div style="font-family:var(--btn-f);font-size:1.6rem;color:var(--gold-hi);margin-bottom:2px">Retention &amp; Drop-off</div>
-    <div style="font-size:0.72rem;color:var(--shadow);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Seed ${seed} · device-id based, approximate</div>
+    <div style="font-size:0.72rem;color:var(--shadow);margin-bottom:8px">Seed ${seed} · device-id based, approximate</div>
     <div class="divider"></div>
     <div id="retention-body">
       <div style="color:var(--shadow);padding:18px 0">Fetching…</div>
@@ -305,7 +305,7 @@ function screenDevices() {
   return `${hdr('Devices · Day #' + S.day)}
   <div class="panel" style="text-align:center">
     <div style="font-family:var(--btn-f);font-size:1.6rem;color:var(--gold-hi);margin-bottom:2px">Devices &amp; Environment</div>
-    <div style="font-size:0.72rem;color:var(--shadow);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Seed ${seed} · today · client-reported</div>
+    <div style="font-size:0.72rem;color:var(--shadow);margin-bottom:8px">Seed ${seed} · today · client-reported</div>
     <div class="divider"></div>
     <div id="devices-body">
       <div style="color:var(--shadow);padding:18px 0">Fetching…</div>

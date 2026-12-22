@@ -3,7 +3,7 @@
    Base: Desktop background · Window chrome (XP-style) · WinXP inactive window ·
      Luna themes · Panel body (felt) · Headline label · Daily modifier banner ·
      Sunken readout box · Logo / brand · Buttons · Unified button sizing
-   Game UI: Player's Choice picker · Cards: Balatro-readable · BJ inactive
+   Game UI: Player's Choice picker · Cards · BJ inactive
      split hands · Split-result vertical rhythm · Overlapping card fan ·
      BJ bet screen · Chip selector · Hand progress dots · Info row ·
      Game manifest tile · Pay table · Roulette · Results screen ·
@@ -20,27 +20,50 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 button { touch-action: manipulation; font-family: var(--btn-f); }
 
+/* XP used Tahoma. Computers have it but phones don't, so they get a small copy of DejaVu Sans Condensed,
+   which looks nearly the same. Sizes in this file were picked for a narrower font, so both are scaled to
+   76%: Tahoma here with size-adjust, and DejaVu inside the font file itself. */
+@font-face { font-family: 'Tahoma Small'; src: local('Tahoma'); size-adjust: 76%; }
+@font-face { font-family: 'Tahoma Small'; src: local('Tahoma Bold'), local('Tahoma-Bold'); font-weight: 700; size-adjust: 76%; }
+@font-face { font-family: 'Gambdle UI'; src: url('../assets/dejavu-condensed.woff') format('woff'); font-display: swap; }
+@font-face { font-family: 'Gambdle UI'; src: url('../assets/dejavu-condensed-bold.woff') format('woff'); font-weight: 700; font-display: swap; }
+
 :root {
-  --desktop:    #142a22;
-  --desktop2:   #081612;
-  --panel:      #dcd2b6;
+  --desktop:    #004e98;
+  --panel:      #dcd2b6;  /* the grey-beige of XP windows, menus and dialogs */
   --panel2:     #e8e0c4;
-  --shadow:     #5a5238;
+  --shadow:     #5a5238;  /* quiet text on --panel and white */
   --highlight:  #fbf5dc;
   --ink:        #1a1814;
   --dim:        #6b6450;
-  /* XP Luna blue title bar */
-  --title-grad: linear-gradient(180deg, #3a82e8 0%, #1060d4 36%, #0a50c0 62%, #1262d4 78%, #0840a0 100%);
-  --title-edge: #0a3478;
+  --edge:       #a39978;  /* the dark side of XP's thin grooves */
+  /* Boxes that show a value: a shade darker than --panel and sunken, so they don't look like buttons */
+  --field:      #dcd2b6;
+  --field-line: #1a1814;
+  --sunken:     inset 1px 1px 0 #8f8564, inset -1px -1px 0 #fbf5dc;
+  --bar:        linear-gradient(180deg, #f5eabc 0%, #ead89a 100%);  /* the modifier bar and share text */
+  --tip:        #f8efc4;  /* pop-up messages */
+  --gold-face:  linear-gradient(180deg, #dcb35c 0%, #cb9b42 45%, #bf8d35 86%, #9f7326 100%);  /* main buttons */
+  --card:       #fbf5dc;
+  --select:     #316ac5;  /* XP's highlight blue */
+  /* The title bar and the window frame around it, blue unless the player picks another theme */
+  --title-grad: linear-gradient(180deg, #0a5be6 0%, #3f93ff 4%, #1370f5 9%, #0355e4 20%, #0353e0 58%, #0560f2 88%, #0766fa 94%, #0349cf 97%, #0037b4 100%);
+  --frame:      #0a46d8;
+  --frame-hi:   #3d83f5;
   --title-text: #ffffff;
-  /* Felt-green play area */
-  --felt:       #1d6e4d;
-  --felt-light: #2b8c66;
-  --felt-dark:  #134b35;
-  --felt-edge:  #0b2e21;
+  /* XP buttons */
+  --btn-line:   #1a1814;
+  --btn-face:   linear-gradient(180deg, #f3ecd2 0%, #e4dbc0 45%, #d8cdaf 86%, #b9ad8b 100%);
+  --btn-down:   linear-gradient(180deg, #b3a786 0%, #c9be9f 10%, #cfc5a7 92%, #dbd2b8 100%);
+  --btn-main:   inset 0 0 0 1px #e9c97a, inset 0 -3px 0 #9a6f22;  /* the edge of a gold main button */
+  --btn-plain:  none;
+  --btn-hover:  inset 0 0 0 1px #fff0cf, inset 0 0 0 2px #fbca6a, inset 0 -3px 0 #e59700;  /* orange ring: hover */
+  /* The card table */
+  --felt:       #0b6b38;
+  --felt-edge:  #064a25;
   /* Card colors */
   --gold:       #c4933a;
-  --gold-hi:    #dfb95e;
+  --gold-hi:    #e6c36c;
   --gold-lo:    #7a5a18;
   --red:        #c43030;
   --red-deep:   #a32f24;
@@ -58,12 +81,13 @@ button { touch-action: manipulation; font-family: var(--btn-f); }
   --win-felt:   #8df5a6;
   --lose-felt:  #ffb8ae;
   /* Fonts */
-  --f:        'Tahoma', 'Segoe UI', sans-serif;
-  --display:  'Tahoma', 'Segoe UI', sans-serif;
-  --btn-f:    'VT323', 'Courier New', monospace;
+  --f:        'Tahoma', 'Gambdle UI', 'Segoe UI', sans-serif;
+  --display:  var(--f);
+  --btn-f:    'Tahoma Small', 'Gambdle UI', Tahoma, 'Segoe UI', sans-serif;  /* almost all text */
+  --title-f:  'Trebuchet MS', sans-serif;  /* title bars */
+  --px-f:     'VT323', 'Courier New', monospace;  /* the logo and the big score numbers only */
   --cream:    #fbf5dc;
-  --raised: inset 1.5px 1.5px 0 var(--highlight), inset -2px -2px 0 var(--shadow);
-  --raised-sm: inset 1px 1px 0 var(--highlight), inset -1px -1px 0 var(--shadow);
+  --raised-sm: inset 1px 1px 0 var(--highlight), inset -1px -1px 0 var(--edge);
   /* Every button and the bet box share one height and font size, set again for each screen size
      below. The button rules use !important so one screen can't end up with a different size. */
   --btn-h:  44px;
@@ -80,6 +104,7 @@ button { touch-action: manipulation; font-family: var(--btn-f); }
      the box. */
   --act-btn-w: calc(var(--bet-box-w) * 1.12);
   --btn-px: 14px;
+  --r-cell: 46px; /* height of a number on the desktop roulette board */
   /* iOS Safari safe-area insets (Dynamic Island/status bar, home indicator, landscape
      notch). Defaults to env() which is 0 off-iOS; declared as vars so the layout tests
      can simulate non-zero insets in headless Chromium (where env() is always 0). */
@@ -91,16 +116,11 @@ button { touch-action: manipulation; font-family: var(--btn-f); }
 
 /* ── Desktop background ─────────────────────────────────── */
 body {
-  background:
-    repeating-linear-gradient(0deg, var(--desktop2) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(90deg, var(--desktop2) 0 1px, transparent 1px 4px),
-    var(--desktop);
-  background-attachment: fixed;
+  background: var(--desktop);
   color: var(--ink);
   font-family: var(--btn-f);
   font-size: 28px;
   min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
 }
 
 .app {
@@ -113,91 +133,75 @@ body {
 /* ── Window chrome (XP-style) ───────────────────────────── */
 .window {
   background: var(--panel);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 var(--highlight), inset -2px -2px 0 var(--shadow);
+  border: 3px solid var(--frame); border-top: 0;
+  box-shadow: 2px 3px 8px rgba(0,0,0,0.35);
   display: flex; flex-direction: column;
   min-height: calc(100svh - 44px);
   border-radius: 8px 8px 0 0;
 }
 
-/* Soft outer vignette on body for the desktop framing */
-@media (min-width: 1024px) {
-  body::before {
-    content: ''; position: fixed; inset: 0;
-    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.45) 100%);
-    pointer-events: none; z-index: 0;
-  }
-}
 .title-bar {
-  background:
-    linear-gradient(180deg,
-      rgba(255,255,255,0.60) 0%,
-      rgba(255,255,255,0.03) 2px,
-      rgba(255,255,255,0.08) 38%,
-      rgba(255,255,255,0) 52%),
-    var(--title-grad);
+  background: var(--title-grad);
   color: var(--title-text);
-  padding: 5px 6px;
-  font-size: 24px;
-  font-family: var(--btn-f);
-  letter-spacing: 0.02em;
-  border-bottom: 1px solid var(--ink);
+  padding: 5px 4px 5px 6px; margin: 0 -3px; /* covers the window frame at the sides */
+  font: 700 17px/1 var(--title-f);
   display: flex; justify-content: space-between; align-items: center;
-  line-height: 1; gap: 8px;
-  text-shadow: 1px 1px 0 rgba(0,0,0,0.35);
+  gap: 8px;
+  text-shadow: 1px 1px 1px rgba(0,16,96,0.9);
   border-radius: 7px 7px 0 0;
+  box-shadow: inset 1px 0 0 var(--frame-hi), inset -1px 0 0 rgba(0,0,60,0.35);
   overflow: hidden; /* a long title must never push the window wider than the viewport */
 }
-.tb-title { display: flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tb-title { display: flex; align-items: center; white-space: pre; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tb-icon {
-  width: 16px; height: 16px; flex-shrink: 0;
+  width: 18px; height: 18px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 14px; line-height: 1;
-  text-shadow: 1px 1px 0 rgba(0,0,0,0.45);
+  background: #fff; color: #000; border-radius: 2px;
+  font: 14px/1 var(--f); text-shadow: none; margin-right: 7px;
 }
-.tb-btns { display: flex; gap: 3px; flex-shrink: 0; }
+.tb-btns {
+  display: flex; gap: 2px; flex-shrink: 0;
+}
+/* Drawn with shapes and not letters, so they look the same in every font. */
 .tb-btn {
-  width: 22px; height: 19px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.44) 0%, rgba(120,170,245,0.22) 100%);
-  color: #fff;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 14px; line-height: 1; text-shadow: 1px 1px 0 rgba(0,0,0,0.55);
-  border: 1px solid rgba(0,40,150,0.65);
-  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.72), inset -1px -1px 0 rgba(0,0,80,0.28);
-  cursor: pointer; border-radius: 3px;
+  position: relative; width: 23px; height: 21px; font-size: 0;
+  background: radial-gradient(circle at 85% 90%, #1f6ef2 0%, #2f74ee 45%, #4f8ff8 75%, #82b1ff 100%);
+  border: 1px solid #fff; border-radius: 3px;
+  box-shadow: inset 0 -1px 2px 1px rgba(0,40,170,0.45);
+  cursor: pointer;
 }
-.tb-btn:hover { background: linear-gradient(180deg, rgba(255,255,255,0.58) 0%, rgba(140,190,255,0.38) 100%); }
-.tb-btn:active { background: linear-gradient(180deg, rgba(80,130,220,0.55) 0%, rgba(40,80,180,0.55) 100%); box-shadow: inset 1px 1px 0 rgba(0,0,0,0.20), inset -1px -1px 0 rgba(255,255,255,0.25); }
+.tb-btn::before, .tb-btn.close::after { content: ''; position: absolute; }
+.tb-btn[title="Min"]::before { left: 4px; bottom: 4px; width: 7px; height: 3px; background: #fff; }
+.tb-btn[title="Max"]::before, .tb-btn[title="Center"]::before { inset: 4px 5px 4px; border: 1px solid #fff; border-top-width: 3px; }
+.tb-btn.close::before, .tb-btn.close::after { left: 50%; top: 50%; width: 15px; height: 2px; margin: -1px 0 0 -7.5px; background: #fff; transform: rotate(45deg); }
+.tb-btn.close::after { transform: rotate(-45deg); }
 .tb-btn.close {
-  background: linear-gradient(180deg, #ea5555 0%, #c82020 100%);
-  color: #fff; border-color: #8b0f0f;
-  box-shadow: inset 1px 1px 0 rgba(255,200,200,0.55), inset -1px -1px 0 rgba(0,0,0,0.30);
+  background: radial-gradient(circle at 85% 90%, #cc4211 0%, #dd5427 45%, #e87450 75%, #f5ac94 100%);
+  box-shadow: inset 0 -1px 2px 1px rgba(140,30,0,0.45);
 }
-.tb-btn.close:hover { background: linear-gradient(180deg, #f06060 0%, #e03030 100%); }
-.tb-btn.close:active { background: linear-gradient(180deg, #b01818 0%, #8a1010 100%); }
+.tb-btn:hover { filter: brightness(1.13); }
+.tb-btn:active { filter: brightness(0.82); }
 
 .menu-bar {
   background: var(--panel);
   padding: 0 4px 0 0;
   font-size: 1.05rem;
   font-family: var(--btn-f);
-  display: flex; gap: 2px; align-items: stretch;
-  border-bottom: 1px solid var(--ink);
-  box-shadow: inset 0 1px 0 var(--highlight);
+  display: flex; gap: 0; align-items: stretch;
+  border-bottom: 1px solid var(--edge);
   white-space: nowrap; color: var(--ink);
 }
 .menu-bar .mb-item { cursor: pointer; flex-shrink: 0; padding: 4px 8px; border-radius: 0; display: flex; align-items: center; }
-.menu-bar .mb-item:hover { background: #316AC5; color: #fff; }
+.menu-bar .mb-item:hover { background: var(--select); color: #fff; }
 .menu-bar .mb-item u { text-decoration: underline; }
 .menu-bar .mb-right { margin-left: auto; }
 .chip-badge {
   display: inline-flex; align-items: center; gap: 5px;
-  font-family: var(--btn-f); font-size: 1.45rem; font-weight: 700; letter-spacing: 0.02em;
-  color: var(--ink); background: var(--panel);
-  border: 1px solid var(--shadow); border-radius: 2px;
+  font-family: var(--btn-f); font-size: 1.45rem; font-weight: 700;
+  color: var(--ink); background: var(--field);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
   padding: 0 8px; line-height: 1;
   margin: 2px 0;
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
 }
 /* line-height:1 on the badge keeps its height governed by the chip glyph (≈ the
    original emoji badge height) so the menu bar doesn't grow. The glyph reads a touch
@@ -206,74 +210,51 @@ body {
 
 .status-bar {
   background: var(--panel);
-  padding: 3px 6px;
-  border-top: 1px solid var(--ink);
-  font-size: 0.95rem;
+  padding: 3px 3px 2px;
+  border-top: 1px solid var(--highlight);
+  font-size: 1rem;
   font-family: var(--btn-f);
-  color: var(--shadow);
-  display: flex; justify-content: space-between; gap: 6px;
+  color: var(--ink);
+  display: flex; justify-content: space-between; gap: 2px;
   white-space: nowrap;
 }
 .status-bar > span {
-  padding: 1px 8px; min-width: 0;
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+  padding: 2px 8px; min-width: 0;
+  box-shadow: inset 1px 1px 0 var(--edge), inset -1px -1px 0 var(--highlight);
 }
 .status-bar > span:first-child {
   flex: 1; overflow: hidden; text-overflow: ellipsis;
 }
 .status-bar > span:last-child {
   flex-shrink: 0;
-  background: #c8bfaa;
-  border-left: 1px solid var(--shadow);
-  padding-left: 8px;
-  display: flex; align-items: center; gap: 5px;
+  display: flex; align-items: center; gap: 6px;
 }
 
 /* ── WinXP inactive window ──────────────────────────────── */
 /* Applies both when the whole tab loses focus (body.win-inactive) and when a single popup is
    deactivated by a desktop click-away (.info-box.win-inactive: see _infoOverlayClick). */
 body.win-inactive .title-bar,
-.info-box.win-inactive .title-bar {
-  background: linear-gradient(180deg, #c8c8c8 0%, #a8a8a8 100%);
-}
-body.win-inactive .tb-title,
-.info-box.win-inactive .tb-title { opacity: 0.6; text-shadow: none; }
-body.win-inactive .tb-btn,
-body.win-inactive .tb-btn.close,
-.info-box.win-inactive .tb-btn,
-.info-box.win-inactive .tb-btn.close {
-  background: #c0c0c0;
-  border-color: #888;
-  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.65), inset -1px -1px 0 rgba(0,0,0,0.18);
-  color: #555;
-  text-shadow: none;
-}
-body.win-inactive .tb-btn:hover,
-body.win-inactive .tb-btn.close:hover,
-.info-box.win-inactive .tb-btn:hover,
-.info-box.win-inactive .tb-btn.close:hover {
-  background: #cccccc;
-}
+.info-box.win-inactive .title-bar { filter: saturate(0.62) brightness(1.22); }
+body.win-inactive .window, .info-box.win-inactive { border-color: #7f9bdc; }
 
 /* ── Luna themes ─────────────────────────────────────────── */
-body.theme-olive  { --title-grad: linear-gradient(180deg, #9aac4a 0%, #7e8e32 36%, #647024 62%, #7e8e32 78%, #526018 100%); }
-body.theme-silver { --title-grad: linear-gradient(180deg, #b8c0cc 0%, #909aa8 36%, #788090 62%, #909aa8 78%, #687080 100%); }
-body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36%, #156438 62%, #1d8050 78%, #0e5030 100%); }
+body.theme-olive  { --frame: #8a9a5b; --frame-hi: #b5c388; --title-grad: linear-gradient(180deg, #8f9f61 0%, #c3cf9d 4%, #a8b77a 9%, #94a466 22%, #92a264 60%, #a3b274 90%, #8b9b5a 97%, #74844a 100%); }
+body.theme-silver { --frame: #9594ae; --frame-hi: #d6d5e4; --title-grad: linear-gradient(180deg, #a3a2ba 0%, #f1f0f7 5%, #c8c7d8 12%, #a9a8c0 26%, #a5a4bd 60%, #bbbace 90%, #9998b2 97%, #7f7e9b 100%); }
+body.theme-green  { --frame: #1c7a44; --frame-hi: #58b57e; --title-grad: linear-gradient(180deg, #1f8049 0%, #6bc792 4%, #3a9f66 9%, #218a50 22%, #1f864d 60%, #2f9a5e 90%, #1a7341 97%, #0f5a30 100%); }
+
+body.theme-olive .tb-btn:not(.close)  { background: linear-gradient(135deg, #c3cf9d, #7d8d4c); box-shadow: none; }
+body.theme-silver .tb-btn:not(.close) { background: linear-gradient(135deg, #d9d8e6, #83829d); box-shadow: none; }
+body.theme-green .tb-btn:not(.close)  { background: linear-gradient(135deg, #6bc792, #16703c); box-shadow: none; }
 
 /* ── Panel body (felt) ──────────────────────────────────── */
 .panel {
   background: var(--felt);
-  background-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
-    radial-gradient(ellipse at 50% 30%, var(--felt-light) 0%, var(--felt) 60%, var(--felt-dark) 100%);
   padding: 14px;
   flex: 1;
   min-height: 540px;
   display: flex; flex-direction: column; gap: 10px;
   position: relative;
-  border: 1px solid var(--felt-edge);
-  border-left: 0; border-right: 0;
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.18);
+  box-shadow: inset 1px 1px 0 var(--felt-edge), inset -1px -1px 0 rgba(255,255,255,0.35);
 }
 .panel.cream {
   background: var(--panel); background-image: none;
@@ -282,11 +263,11 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 
 /* Etched groove on felt and cream */
 .divider {
-  height: 0; border-top: 1px solid rgba(0,0,0,0.35); border-bottom: 1px solid rgba(255,255,255,0.10);
+  height: 0; border-top: 1px solid rgba(0,0,0,0.38); border-bottom: 1px solid rgba(255,255,255,0.22);
   margin: 6px 0;
 }
 .panel.cream .divider {
-  border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--highlight);
+  border-top: 1px solid var(--edge); border-bottom: 1px solid var(--highlight);
 }
 
 /* ── Even bands
@@ -303,44 +284,42 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 /* ── Headline label (section) ───────────────────────────── */
 .sec {
   font-family: var(--btn-f);
-  font-size: 1.4rem; color: var(--cream); opacity: 0.85;
-  text-transform: uppercase; letter-spacing: 0.18em;
+  font-size: 1.4rem; color: var(--cream);
   font-weight: 400; margin-bottom: 8px;
 }
 .panel.cream .sec { color: var(--shadow); opacity: 1; }
 
 /* ── Daily modifier banner ──────────────────────────────── */
 .mod-banner {
-  border: 1px solid var(--ink);
-  background: linear-gradient(180deg, #f5eabc 0%, #ead89a 100%);
-  box-shadow: inset 1px 1px 0 var(--highlight), inset -2px -2px 0 var(--shadow);
+  border: 1px solid var(--edge);
+  background: var(--bar);
   padding: 8px 12px;
   margin: 0 0 14px 0;
-  font-family: var(--btn-f);
+  font-family: var(--btn-f); color: var(--ink);
   display: flex; justify-content: space-between; align-items: center; gap: 14px;
   font-size: 1.4rem;
-  cursor: pointer;   /* a button: opens today's modifier help (LAYOUT.md: raised bevel = clickable) */
+  cursor: pointer;   /* opens today's modifier help */
 }
-/* Button feedback matching .act-btn/.btn-gold: hover brightens, press sinks (translate + inverted bevel). */
-.mod-banner:hover  { background: linear-gradient(180deg, #f9f1cc 0%, #f0e0a8 100%); }
-.mod-banner:active { transform: translate(1px,1px); box-shadow: inset 2px 2px 0 var(--shadow), inset -1px -1px 0 var(--highlight); }
-.mod-banner-l { flex-shrink: 0; white-space: nowrap; }
-.mod-banner-label { font-size: 1rem; color: var(--shadow); letter-spacing: 0.14em; }
-.mod-banner-title { font-size: 1.7rem; font-weight: 700; line-height: 1.1; color: var(--ink); margin-top: 1px; }
-/* Daily-mod star: solid gold with a dark outline so it pops on the pale-gold banner.
-   stroke-width is in viewBox units (256 = 1em), so it scales with the title font. */
-.ic.mod-star { color: #ffd11a; stroke: var(--ink); stroke-width: 24px; stroke-linejoin: round; paint-order: stroke; }
-.mod-banner-r { font-size: 1.35rem; color: var(--ink); text-align: right; line-height: 1.3; min-width: 0; }
+/* Like the yellow bar in XP's Internet Explorer: turns blue under the mouse to show it can be clicked. */
+.mod-banner:hover, .mod-banner:active { background: var(--select); color: #fff; }
+.mod-banner-l { flex-shrink: 0; white-space: nowrap; text-align: left; }
+.mod-banner-label { font-size: 1rem; opacity: 0.75; }
+.mod-banner-title { font-size: 1.7rem; font-weight: 700; line-height: 1.15; margin-top: 1px; }
+/* A yellow star with an orange outline, like XP's Favorites button. */
+.ic.mod-star { color: #ffd83d; stroke: #c77700; stroke-width: 20px; stroke-linejoin: round; paint-order: stroke; }
+.mod-banner-r { font-size: 1.35rem; text-align: right; line-height: 1.3; min-width: 0; }
 
 /* ── Logo / brand ───────────────────────────────────────── */
 .logo {
-  font-family: var(--btn-f);
+  font-family: var(--px-f);
   font-size: 6rem; font-weight: 700;
   line-height: 0.95; letter-spacing: 0.04em;
   color: var(--ink);
 }
-.logo-spade { color: var(--ink); margin-right: 0.12em; }
-.logo-sub { font-size: 1.7rem; color: var(--ink); letter-spacing: 0.18em; margin-top: 8px; text-transform: uppercase; }
+.logo-spade { margin-right: 0.12em; }
+.info-box { --field: #ece4c8; } /* boxes inside dialogs stand out a little from the window */
+.logo-sub { font-size: 1.7rem; color: var(--cream); margin-top: 8px; }
+.info-box .logo-sub { color: var(--ink); }
 /* Intro: distribute the three groups (title · CTA · program) down the panel so they
    spread across the felt on slack layouts; within each group spacing stays tight. */
 /* The daily-mod banner is injected as the panel's first child and stays pinned at the
@@ -352,10 +331,9 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .intro-cta { text-align: center; }
 .intro-lead { font-size: 1.8rem; color: var(--cream); }
 .intro-lead b { color: var(--gold-hi); }
-.intro-sub { text-wrap: balance; font-size: 1.4rem; color: var(--cream); opacity: 0.7; margin-top: 4px; }
+.intro-sub { text-wrap: balance; font-size: 1.4rem; color: var(--cream); opacity: 0.85; margin-top: 4px; }
 .intro-start { margin-top: 16px; }
-.intro-prog-label { font-size: 1.4rem; color: var(--cream); opacity: 0.7; letter-spacing: 0.16em;
-                    text-transform: uppercase; margin: 0 2px 8px; text-align: center; }
+.intro-prog-label { font-size: 1.4rem; color: var(--cream); margin: 0 2px 6px; text-align: left; }
 /* Mini logo for the About window (smaller than the start-screen 5.4rem). */
 .logo-mini { font-size: 3rem; }
 
@@ -363,16 +341,29 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .btn-gold {
   display: flex; align-items: center; justify-content: center;
   width: 100%;
-  background: var(--gold); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2.5px -2.5px 0 var(--gold-lo);
+  background: var(--gold-face); color: var(--ink);
+  border: 1px solid var(--btn-line); border-radius: 3px;
+  box-shadow: var(--btn-main);
   font-family: var(--btn-f); font-weight: 700;
-  letter-spacing: 0.04em; cursor: pointer;
+  cursor: pointer;
   white-space: nowrap;
 }
 .btn-gold .ic { margin-right: 0.45em; } /* breathing room between a leading icon and the label */
-.btn-gold:active { transform: translate(1px,1px); box-shadow: inset 2.5px 2.5px 0 var(--gold-lo), inset -1.5px -1.5px 0 var(--gold-hi); }
-.btn-gold:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+/* All buttons react the same way, as in XP: an orange ring on hover, darker when pressed, grey when off. */
+@media (hover: hover) {
+  .btn-gold:hover:not(:disabled), .act-btn:hover:not(:disabled), .ch-clear:hover:not(:disabled),
+  .ch-allin:hover:not(:disabled), .pc-option:hover, .r2to1:hover, .rout:hover { box-shadow: var(--btn-hover); }
+}
+.btn-gold:active:not(:disabled), .act-btn:active:not(:disabled), .ch-clear:active:not(:disabled),
+.ch-allin:active:not(:disabled), .pc-option:active { background: var(--btn-down); box-shadow: inset 0 1px 1px rgba(0,0,0,0.22); }
+.btn-gold:disabled, .act-btn:disabled, .ch-clear:disabled, .ch-allin:disabled {
+  background: #a9ab9c; background: color-mix(in srgb, var(--panel) 62%, var(--felt));
+  border-color: rgba(0,0,0,0.35); color: rgba(26,24,20,0.5); box-shadow: none; cursor: not-allowed;
+}
+.btn-gold:active:not(:disabled), .act-btn.primary:active, .ch-allin:active:not(:disabled) { background: linear-gradient(180deg, #9f7326 0%, #b58531 12%, #c1913b 100%); }
+/* A main button that isn't the best next step right now. */
+.btn-gold.btn-quiet:not(:active) { background: var(--btn-face); }
+.btn-gold.btn-quiet:not(:hover):not(:active) { box-shadow: var(--btn-plain); }
 /* btn-lg (Start / Borrow CTAs) is intentionally outside the unified-button system. */
 .btn-gold.btn-lg { padding: 22px 24px; font-size: 2.2rem; }
 
@@ -393,16 +384,13 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .act-btn {
   flex: 1; padding: 0 12px;
   display: flex; align-items: center; justify-content: center;
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1.5px 1.5px 0 var(--highlight), inset -2.5px -2.5px 0 var(--shadow);
+  background: var(--btn-face); color: var(--ink);
+  border: 1px solid var(--btn-line); border-radius: 3px;
   font-family: var(--btn-f); font-weight: 700;
-  letter-spacing: 0.04em; cursor: pointer;
+  cursor: pointer;
   white-space: nowrap; text-align: center;
 }
-.act-btn:active:not(:disabled) { transform: translate(1px,1px); box-shadow: inset 2.5px 2.5px 0 var(--shadow), inset -1.5px -1.5px 0 var(--highlight); }
-.act-btn:disabled { opacity: 0.38; cursor: not-allowed; }
-.act-btn.primary { background: var(--gold); box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2.5px -2.5px 0 var(--gold-lo); }
+.act-btn.primary, .ch-allin:not(:disabled) { background: var(--gold-face); box-shadow: var(--btn-main); }
 
 /* ── Game controls
       The bet box with the buttons below it. The buttons fill the full width, so they are wider than
@@ -430,8 +418,8 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 /* ── Player's Choice picker
       The options are raised buttons so they look clickable. They are always stacked, with the icon
       next to the text. */
-.pc-head { font-family: var(--btn-f); font-size: 2rem; letter-spacing: 0.12em; color: var(--gold-hi); margin: 12px 0 4px; line-height: 1.05; }
-.pc-sub  { font-size: 1.2rem; color: var(--cream); opacity: 0.72; margin-bottom: 16px; }
+.pc-head { font-family: var(--btn-f); font-size: 2rem; font-weight: 700; color: #fff; margin: 12px 0 4px; line-height: 1.05; }
+.pc-sub  { font-size: 1.2rem; color: var(--cream); margin-bottom: 16px; }
 .pc-grid { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 /* Center the (short) picker vertically at every size; the screen never carries a
    modifier banner (the pick IS the modifier), so nothing needs to stay pinned on top. */
@@ -439,19 +427,15 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .pc-option {
   display: flex; flex-direction: row; align-items: center; gap: 16px;
   padding: 18px 20px; cursor: pointer; text-align: left;
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1.5px 1.5px 0 var(--highlight), inset -2.5px -2.5px 0 var(--shadow);
-  transition: background 0.08s;
+  background: var(--btn-face); color: var(--ink);
+  border: 1px solid var(--btn-line); border-radius: 3px;
 }
-.pc-option:hover { background: var(--gold); box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2.5px -2.5px 0 var(--gold-lo); }
-.pc-option:active { transform: translate(1px,1px); box-shadow: inset 2.5px 2.5px 0 var(--shadow), inset -1.5px -1.5px 0 var(--highlight); }
 .pc-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .pc-icon { font-size: 2.4rem; line-height: 1; flex-shrink: 0; }
 .pc-title { font-family: var(--btn-f); font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
 .pc-desc { font-size: 1.15rem; opacity: 0.8; line-height: 1.35; }
 @media (max-width: 480px) {
-  .pc-head { font-size: 1.7rem; letter-spacing: 0.08em; }
+  .pc-head { font-size: 1.9rem; }
   .pc-option { padding: 14px 16px; gap: 14px; }
   .pc-icon { font-size: 2.1rem; }
   .pc-title { font-size: 1.55rem; }
@@ -459,10 +443,10 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 /* Desktop: lots of room, go big on the header and bars so they fill the window like
    substantial buttons. */
 @media (min-width: 1024px) {
-  .pc-head { font-size: 3.4rem; letter-spacing: 0.18em; margin-bottom: 10px; }
+  .pc-head { font-size: 2.9rem; margin-bottom: 10px; }
   .pc-sub { font-size: 1.5rem; margin-bottom: 28px; }
   .pc-grid { gap: 18px; }
-  .pc-option { padding: 28px 36px; gap: 26px; }
+  .pc-option { padding: 20px 30px; gap: 24px; }
   .pc-icon { font-size: 3.4rem; }
   .pc-title { font-size: 2.3rem; }
   .pc-desc { font-size: 1.45rem; }
@@ -475,6 +459,7 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .borrow-panel > .borrow-ico { margin-top: auto !important; }
 .borrow-panel > .ch-clear:last-child { margin-bottom: auto; }
 .r-result-panel > .game-manifest { margin-top: auto !important; margin-bottom: auto !important; }
+.r-result-panel > .btn-gold:last-child { width: var(--act-btn-w); max-width: 100%; align-self: center; } /* same as Next Hand */
 
 /* Desktop: the borrow dialog is sparse on a tall panel; scale its type and spacing up
    so the centered block reads as a substantial dialog rather than a lost strip. */
@@ -487,17 +472,12 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
   .borrow-panel > .ch-clear:last-child { margin-top: 18px !important; }
 }
 
-/* ── Cards: Balatro-readable ──────────────────────────── */
+/* ── Cards ──────────────────────────────────────────────── */
 .card {
   display: inline-block; position: relative;
-  background: var(--cream);
-  background-image:
-    radial-gradient(ellipse 75% 50% at 50% 28%, rgba(255,255,255,0.55), transparent 70%);
-  border: 1px solid var(--ink); border-radius: 5px;
-  /* 0.5px spread shadow acts as a 'sealant' for sub-pixel gaps on mobile */
-  box-shadow:
-    0 2px 0 rgba(0,0,0,0.20),
-    0 4px 8px rgba(0,0,0,0.25);
+  background: var(--card);
+  border: 1px solid #000; border-radius: 4px;
+  box-shadow: 1px 1px 0 rgba(0,0,0,0.3);
   user-select: none; line-height: 1; overflow: hidden;
   font-family: var(--f);
 }
@@ -572,15 +552,14 @@ body.four-color .sym-c { color: #1a7a3a; }
 .card.back::before {
   content: 'G'; position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--btn-f); font-weight: 700;
-  color: #fbf5dc; text-shadow: 2px 2px 0 rgba(0,0,0,0.40);
-  letter-spacing: 0.02em;
+  font-family: var(--px-f); font-weight: 700;
+  color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.40);
 }
 .card.lg.back::before { font-size: 3.2rem; }
 .card.md.back::before { font-size: 2.7rem; }
 .card.sm.back::before { font-size: 2.1rem; }
 /* Maroon felt (unlockable at 2500+ PB) */
-body.felt-maroon { --felt: #611018; --felt-light: #8a1825; --felt-dark: #3d0a10; --felt-edge: #200508; }
+body.felt-maroon { --felt: #701620; --felt-edge: #3d0a10; }
 
 /* Golden card back (unlockable) */
 body.cardback-gold .card.back {
@@ -691,14 +670,12 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* Pay-table box + its caption as one group, caption hugging right below the box. The group is
    centred in the slack the spacer holds. */
 .uth-pt-wrap {
-  display: flex; flex-direction: column; align-items: center;
-  gap: 4px; width: 100%;
+  display: flex; flex-direction: column-reverse; align-items: center;
+  gap: 6px; width: 100%;
 }
-.uth-pt-wrap #uth-pt-head { margin: 0; text-align: center; } /* caption sits right under the box, centered */
-/* Compact + inlaid (recessed): a small, sunken pay table keeps the centre of the UTH bet screen open
-   to breathe. Per-breakpoint font/padding are shrunk in the desktop @media blocks below. */
-.panel:has(#uth-summary) .ptable { width: 100%; max-width: 320px;
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight); }
+.uth-pt-wrap #uth-pt-head { margin: 0; text-align: center; } /* the title, shown above the table */
+/* The pay table lines up with the bet box below it. */
+.panel:has(#uth-summary) .ptable { width: 100%; max-width: var(--bet-box-w); }
 /* The Ante+Blind+total summary now lives INSIDE the bet box (replacing the plain "Bet" readout),
    so it must stay compact enough to match the Blackjack bet box's size. */
 .uth-bet-sum {
@@ -709,7 +686,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* Hold'em shows its bets on one line inside the bet box, so the text has to stay short. */
 .panel:has(#uth-summary) .bet-amt { align-items: center; }
 .panel:has(#uth-summary) #uth-summary.uth-bet-sum {
-  font-size: clamp(0.72rem, 2.2vw, 1.35rem);
+  font-size: clamp(0.86rem, 2.2vw, 1.35rem);
   margin: 0 !important; line-height: 1.12;
   white-space: nowrap; text-align: center;
 }
@@ -771,10 +748,10 @@ body.cardback-whale .card.back::before { content: '🐋'; }
       hand so the bet box doesn't move. */
 .bj-pick-row { display: flex; gap: 18px; justify-content: center; align-items: flex-start; margin-top: 10px; }
 .bj-pick-cards { flex-wrap: nowrap; gap: 5px; } /* two candidate cards stay side by side, never stacked */
-.bj-pick-val { font-family: var(--btn-f); font-size: 1.5rem; color: var(--cream); letter-spacing: 0.04em; line-height: 1; margin-top: 8px; }
+.bj-pick-val { font-family: var(--btn-f); font-size: 1.5rem; color: var(--cream); line-height: 1; margin-top: 8px; }
 .panel.cream .bj-pick-val { color: var(--ink); }
 .bj-pick-btn { flex-direction: column; gap: 1px; line-height: 1.05; }
-.bj-pick-btn-lbl { font-size: 0.8rem; letter-spacing: 0.06em; opacity: 0.85; }
+.bj-pick-btn-lbl { font-size: 1rem; font-weight: 400; }
 .bj-pick-btn-val { font-size: 1.2rem; font-weight: 700; }
 
 /* ── BJ bet screen: empty card slots framing the chip selector ── */
@@ -787,24 +764,20 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .bj-bet-slot-row { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .bj-bet-slot-lbl {
   font-family: var(--btn-f); font-size: 1rem;
-  color: var(--cream); opacity: 0.55; letter-spacing: 0.18em;
-  text-transform: uppercase; line-height: 1;
+  color: var(--cream); opacity: 0.75; line-height: 1;
 }
 .bj-bet-slots { display: flex; gap: 8px; }
 .card-slot {
   width: 60px; height: 84px;
-  border: 2px dashed rgba(251, 245, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.07);
+  border: 1px solid rgba(255,255,255,0.55);
+  border-radius: 4px;
 }
 /* Casino felt rules: small uppercase text between dealer & player slots */
 .felt-rules {
   text-align: center; line-height: 1.4;
-  color: var(--cream); opacity: 0.7;
+  color: var(--cream); opacity: 0.9;
   font-family: var(--btn-f);
-  font-size: 0.95rem; letter-spacing: 0.16em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  font-size: 1.1rem;
   padding: 4px 0;
 }
 .felt-rule-line { white-space: nowrap; }
@@ -874,8 +847,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   flex: 0 0 auto; width: var(--bet-box-w); min-width: 0;
   padding: 0 8px;
   color: var(--ink);
-  background: var(--panel); border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+  background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken);
   /* The amount is vertically centered in the box; the "Bet" label centers against the amount to its
      right (align-items:center), not on its baseline. */
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
@@ -885,21 +857,17 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .bet-amt { padding-left: 14px !important; padding-right: 14px !important; }
 /* "Bet" label sits to the LEFT of the amount on one line. Both are black (the plain box uses ink for
    amount + label; UTH/roulette keep their gold emphasis numbers via inner <b>). */
-.bet-amt span:first-child { font-family: var(--btn-f); font-size: 0.7em; color: var(--ink); letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.05; }
-.bet-amt span:last-child { font-family: var(--btn-f); font-size: 1em; color: var(--ink); line-height: 1.05; }
+.bet-amt span:first-child { font-family: var(--btn-f); font-size: 0.7em; color: var(--shadow); line-height: 1.05; }
+.bet-amt span:last-child { font-family: var(--btn-f); font-size: 1em; font-weight: 700; color: var(--ink); line-height: 1.05; }
 .ch-clear, .ch-allin {
   flex-shrink: 0;
   padding: 0 10px; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--btn-f);
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: var(--raised);
+  background: var(--btn-face); color: var(--ink);
+  border: 1px solid var(--btn-line); border-radius: 3px;
   white-space: nowrap;
 }
-.ch-allin { background: var(--gold); box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2px -2px 0 var(--gold-lo); }
-.ch-clear:active, .ch-allin:active { transform: translate(1px,1px); }
-.ch-allin:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ── Hand progress dots (pills) ─────────────────────────── */
 .dots-row { display: flex; gap: 8px; margin: 4px 0 4px; }
@@ -908,31 +876,24 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 #uth-dots-container { display: contents; }
 .hand-dot {
   flex: 1; min-width: 0; padding: 4px 10px;
-  background: var(--panel); color: var(--shadow);
-  border: 1px solid var(--ink);
-  box-shadow: none;
+  background: transparent; color: rgba(255,255,255,0.8);
+  border: 1px solid rgba(255,255,255,0.4);
   font-family: var(--btn-f);
   font-size: 1.4rem; text-align: center; line-height: 1.1;
-  letter-spacing: 0.06em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.hand-dot.cur  { background: var(--gold); color: var(--ink); font-weight: 700;
-  box-shadow: inset 2px 2px 0 var(--gold-lo), inset -1px -1px 0 var(--gold-hi); }
-.hand-dot.won, .hand-dot.lost { color: var(--ink); font-weight: 700; opacity: 0.6; }
-.hand-dot.won  .dot-detail { color: var(--win); }
-.hand-dot.lost .dot-detail { color: var(--lose); }
-.hand-dot.push { color: var(--shadow); opacity: 0.6; }
-.hand-dot.pend { color: var(--shadow); opacity: 0.6; }
+.hand-dot.cur { background: var(--gold); border-color: var(--ink); color: var(--ink); font-weight: 700; }
+.hand-dot.won .dot-detail { color: var(--win-felt); }
+.hand-dot.lost .dot-detail { color: var(--lose-felt); }
 
 /* ── Info row (label / value pair) ──────────────────────── */
 .irow {
   display: flex; justify-content: space-between; align-items: baseline;
   padding: 6px 12px;
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: var(--raised-sm);
+  background: var(--field); color: var(--ink);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
 }
-.ik { font-size: 1.4rem; color: var(--shadow); letter-spacing: 0.04em; }
+.ik { font-size: 1.4rem; color: var(--shadow); }
 .iv { font-family: var(--btn-f); font-size: 1.35rem; color: var(--ink); }
 .sec-sm { font-size: 1rem; }
 /* ── Dev-stats grouped boxes ── each category is one inlaid (recessed) box; the boxes flow into
@@ -940,9 +901,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .dvs-groups { columns: 2; column-gap: 6px; text-align: left; }
 .dvs-box {
   break-inside: avoid; -webkit-column-break-inside: avoid;
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+  background: var(--field); color: var(--ink);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
   padding: 2px 0 4px;
   margin-bottom: 6px;
 }
@@ -951,10 +911,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* Dev-stats group label: small, gold; header inside each inlay box. */
 .dvs-grp-lbl {
   font-family: var(--btn-f);
-  font-size: 0.82rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-size: 1rem; font-weight: 700;
+  color: #0046d5;
   text-align: left;
   margin: 0 0 2px;
   padding: 2px 8px 3px;
@@ -969,8 +927,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   #devstats-body .irow { padding: 1px 8px; }
   #devstats-body .dvs-grp-lbl { padding: 1px 8px 2px; }
 }
-.gold-divider { width: 60%; height: 1px; background: rgba(196,147,58,0.1); align-self: center; }
-.result-hl { font-family: var(--btn-f); font-size: 3rem; margin-bottom: 4px; text-shadow: 2px 2px 0 rgba(0,0,0,0.4); }
+.gold-divider { width: 60%; height: 1px; background: rgba(255,255,255,0.15); align-self: center; }
+.result-hl { font-family: var(--px-f); font-size: 3rem; margin-bottom: 4px; text-shadow: 2px 2px 0 rgba(0,0,0,0.5); }
 .result-sub { font-family: var(--btn-f); font-size: 2rem; margin-bottom: 14px; }
 /* Borrow screen "0 chips remaining": a touch smaller than a normal result-sub. */
 .result-sub.borrow-rem { font-size: 1.7rem; }
@@ -984,34 +942,27 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .uth-cards-col { display:flex; flex-direction:column; gap:12px; align-items:center; margin:12px 0; }
 .uth-bets-grid { display:grid; grid-template-columns:1fr auto; gap:3px 14px; margin-bottom:10px; }
 .uth-bets-grid .pname { color: var(--cream); }
-.bj-celebrate-txt { font-family: var(--btn-f); font-size: 2.8rem; color: var(--gold-hi); letter-spacing: 0.04em; margin-top: 14px; text-shadow: 0 0 28px rgba(196,147,58,0.55); }
+.bj-celebrate-txt { font-family: var(--px-f); font-size: 2.8rem; color: var(--gold-hi); margin-top: 14px; text-shadow: 2px 2px 0 rgba(0,0,0,0.5); }
 
 /* ── Game manifest tile (intro screen) ──────────────────── */
 .game-manifest {
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: var(--raised-sm);
-}
-/* On the results page the game-summary box reads as an inlay (recessed): flip to the
-   canonical inlay bevel: shadow top-left, highlight bottom-right, same as .bet-amt. */
-.results-panel .game-manifest {
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+  background: var(--field); color: var(--ink);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
 }
 .gm-row {
   display: grid; grid-template-columns: 32px 1fr;
   gap: 10px; align-items: center;
   padding: 8px 12px;
 }
-.gm-sep { height: 1px; background: var(--ink); }
-.rnd-ic { font-size: 1.6rem; line-height: 1; }
-.rnd-nm { font-size: 2.1rem; font-weight: 700; line-height: 1; letter-spacing: 0.02em; display: flex; align-items: baseline; }
+.gm-sep { height: 1px; background: #b5aa88; }
+.rnd-ic { font-size: 1.6rem; line-height: 1; text-align: center; }
+.rnd-nm { font-size: 2.1rem; line-height: 1; display: flex; align-items: baseline; }
 .rnd-dc { font-size: 1.6rem; color: var(--shadow); font-weight: 400; margin-left: auto; } /* push the "· 3 hands" desc to the right edge of the row */
 
 /* ── Pay table ──────────────────────────────────────────── */
 .ptable { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px;
-  background: var(--panel); padding: 10px 12px;
-  border: 1px solid var(--ink);
-  box-shadow: var(--raised-sm);
+  background: var(--field); padding: 10px 12px;
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
 }
 .pname { font-size: 1.65rem; color: var(--ink); }
 .ppay  { font-size: 1.5rem; color: var(--ink); font-weight: 700; text-align: right; font-family: var(--btn-f); }
@@ -1028,10 +979,10 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    fill the felt). */
 .r-bet-center { gap: 6px; }
 /* Selection box: shows the picked tile + its payout (one centered line); a prompt when nothing's picked. */
-.r-sel-box { background: var(--panel); border: 1px solid var(--ink); box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+.r-sel-box { background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken);
   flex: 0 0 auto; padding: 5px 12px; text-align: center; font-family: var(--btn-f); color: var(--ink);
   font-size: 1.35rem; }
-.rsb-prompt { color: var(--shadow); text-align: center; }
+.rsb-prompt { color: var(--ink); text-align: center; }
 /* Three equal-width columns (left/center/right anchored) so the groups stay evenly spaced and a long
    label or big payout never shifts the other sections. */
 .rsb-box { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
@@ -1040,25 +991,23 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .rsb-pays { flex: 1 1 0; min-width: 0; text-align: center; color: var(--shadow); white-space: nowrap; }
 .rsb-win  { flex: 1 1 0; min-width: 0; text-align: right; color: var(--ink); font-weight: 700; white-space: nowrap; }
 /* Bets tracker: grows to fill the remaining slack (capped); title pinned to the TOP, grid below it. */
-.r-bets-zone { background: var(--panel); border: 1px solid var(--ink); box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+.r-bets-zone { background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken);
   padding: 6px 12px; margin: 0; overflow-y: auto;
   flex: 1 1 auto; min-height: 72px; max-height: 190px;
   display: flex; flex-direction: column; justify-content: flex-start; }
 .rbz-title { text-align: center; font-family: var(--btn-f); color: var(--ink); font-size: 1.5rem;
-  letter-spacing: 0.04em; padding: 2px 0 8px; }
-.rbz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+  padding: 2px 0 8px; }
+.rbz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; }
 .rbz-item { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0; gap: 8px; }
-.rbz-lbl { font-size: 1.4rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
-.rbz-red { color: #a32f24; }  /* wheel colors, matching the board tiles */
+.rbz-lbl { font-size: 1.3rem; color: var(--ink); white-space: nowrap; }
+.rbz-red { color: #c01f1f; }  /* wheel colors, matching the board tiles */
 .rbz-blk { color: #1f1c18; }
 .rbz-grn { color: #156c3a; }
-/* tabular-nums + fixed-width right-aligned slots so the stake and winnings line up in columns down each
-   grid column regardless of how many digits the payout has. */
-.rbz-win { font-family: var(--btn-f); font-size: 1.15rem; color: var(--shadow); display: flex; align-items: baseline; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rbz-bet { text-align: right; min-width: 2.2em; }
-.rbz-won { color: var(--ink); font-weight: 700; text-align: right; min-width: 3.4em; }
-.rbz-win button { background: none; border: none; color: var(--shadow); cursor: pointer; font-size: 1.25rem; padding: 0 2px; line-height: 1; }
-.rbz-open { color: var(--shadow); opacity: 0.5; font-size: 1.2rem; }
+.rbz-win { font-family: var(--btn-f); font-size: 1.2rem; color: var(--shadow); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rbz-won { color: var(--ink); }
+.rbz-win button { background: none; border: none; color: var(--lose); cursor: pointer; font-size: 1.4rem; font-weight: 700; padding: 0 3px 0 7px; line-height: 1; }
+.rbz-staked { font-size: 0.8em; color: var(--shadow); margin-left: 0.9em; }
+.rbz-note { text-align: center; font-size: 1.1rem; color: var(--shadow); padding: 3px 0 2px; margin-top: auto; }
 /* Single-bet mod (r_max_bets:1): one centered slot, larger text in both boxes (more room with one bet). */
 .panel:has(#r-bets-zone) .r-one .rbz-grid { grid-template-columns: 1fr; justify-items: center; }
 .panel:has(#r-bets-zone) .r-one .rbz-item { justify-content: center; gap: 14px; }
@@ -1103,25 +1052,23 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   font-family: var(--btn-f); font-size: 1.15rem;
   color: var(--cream); padding: 0; position: relative;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.40);
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.35), inset -1px -1px 0 rgba(0,0,0,0.45);
 }
 .rn:hover { filter: brightness(1.15); }
-.rn.r-sel { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.40), 0 0 0 2px var(--gold); z-index: 3; }
-.rn-red { background: #a32f24; }
-.rn-blk { background: #1f1c18; color: #ffffff; }
-.rn-grn { background: #156c3a; }
+.rn.r-sel { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.40), 0 0 0 3px #ffe48f; z-index: 3; }
+.rn-red { background: #c01f1f; }
+.rn-blk { background: #1a1a1a; color: #ffffff; }
+.rn-grn { background: #0a8a3e; }
 .r2to1, .rout {
-  background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink); cursor: pointer; padding: 0;
-  font-family: var(--btn-f); font-size: 1.45rem; font-weight: 700;
+  background: var(--btn-face); color: var(--ink);
+  border: 1px solid var(--btn-line); border-radius: 3px; cursor: pointer; padding: 0;
+  font-family: var(--btn-f); font-size: 1.45rem;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: var(--raised); letter-spacing: 0.02em;
   position: relative;
 }
-.r2to1:hover, .rout:hover { filter: brightness(1.06); }
-.r2to1.r-sel, .rout.r-sel { background: var(--gold); color: var(--ink); box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2px -2px 0 var(--gold-lo); }
-.rout-r { box-shadow: var(--raised), inset 4px 0 0 #a32f24; padding-left: 5px; }
-.rout-b { box-shadow: var(--raised), inset 4px 0 0 var(--ink); padding-left: 5px; }
+.r2to1.r-sel, .rout.r-sel { background: #ffe48f; box-shadow: inset 0 0 0 2px var(--gold); font-weight: 700; }
+.rout-r { border-left: 5px solid #c01f1f; }
+.rout-b { border-left: 5px solid #1a1a1a; }
 .r-boost { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.40), 0 0 0 2px var(--gold-hi); animation: r-pulse 1.4s ease-in-out infinite; }
 @keyframes r-pulse { 50% { box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.40), 0 0 0 3px var(--gold); } }
 .r-boost-fire { box-shadow: inset 1.5px 1.5px 0 rgba(255,200,80,0.15), inset -2px -2px 0 rgba(0,0,0,0.40), 0 0 0 2px #e05500; animation: r-pulse-fire 1.1s ease-in-out infinite; }
@@ -1165,29 +1112,26 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 
 .wheel-outer { display: flex; flex-direction: column; align-items: center; margin: 6px 0 14px; }
 .wheel-pointer { width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 22px solid var(--gold); margin-bottom: -3px; position: relative; z-index: 2; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.5)); }
-#rwheel { display: block; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 0 5px var(--gold-lo), 0 0 40px rgba(0,0,0,0.7); }
+#rwheel { display: block; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 0 5px var(--gold-lo), 3px 5px 0 5px rgba(0,0,0,0.25); }
 .r-res-num {
   width: 96px; height: 96px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--btn-f); font-size: 2.4rem;
   border: 2px solid var(--ink);
-  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25), 0 4px 0 rgba(0,0,0,0.3), 0 8px 16px rgba(0,0,0,0.4);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25), 3px 4px 0 rgba(0,0,0,0.3);
   animation: popIn 0.5s cubic-bezier(.34,1.56,.64,1) both;
 }
 @keyframes popIn { from { transform: scale(.5) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 
 /* ── Results screen ─────────────────────────────────────── */
-/* The daily-modifier banner's pale-gold gradient and ink border, but pressed into the panel
-   via the canonical inlay bevel (shadow top-left, highlight bottom-right, same as .bet-amt)
-   so it reads as a recessed plaque, not a raised button/overlay. */
+/* A plain text box, because this is exactly the text that gets copied. */
 .share-box {
-  background: linear-gradient(180deg, #f5eabc 0%, #ead89a 100%); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+  background: var(--bar); color: var(--ink);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
   padding: 12px 14px;
   font-family: var(--btn-f); font-size: 1.4rem;
   line-height: 1.6; text-align: center;
-  white-space: pre-line; letter-spacing: 0.02em;
+  white-space: pre-line;
 }
 /* The share text and its button. The button is always as wide as the text box. */
 .share-cluster {
@@ -1202,9 +1146,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    total (there's no "chips" label; the big number reads as chips on its own). */
 .results-streak {
   color: var(--gold-hi); font-weight: 700;
-  font-size: 1.5rem; line-height: 1.1; letter-spacing: 0.04em;
+  font-size: 1.5rem; line-height: 1.1;
   margin: 5px 0 9px; white-space: nowrap;
-  text-shadow: 1px 1px 0 rgba(0,0,0,0.4);
 }
 /* The title, chip total and streak. This takes up the spare height, so everything below stays
    together at the bottom. */
@@ -1225,36 +1168,31 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   position: relative;
 }
 .dist-bar.you {
-  background: var(--gold-hi);
+  background: #f5e2a4;
 }
 .dist-count {
   position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
-  font-size: 0.9rem; color: var(--gold-hi); white-space: nowrap;
+  font-size: 1rem; color: #fff; white-space: nowrap;
 }
 .dist-lbl {
   position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%);
-  font-size: 0.9rem; color: var(--gold); white-space: nowrap;
-}
-.dist-you-line {
-  position: absolute; top: -20px; bottom: 0; width: 0;
-  border-left: 2px dashed var(--cream); pointer-events: none; z-index: 1;
-  filter: drop-shadow(0 0 1px var(--ink)); /* keeps the line visible over the gold bars */
-  margin-left: -1px;
+  font-size: 1rem; color: #fff; white-space: nowrap;
 }
 .dist-you-lbl {
-  position: absolute; top: 0;
-  font-size: 0.85rem; color: var(--cream); white-space: nowrap;
+  position: absolute; top: -29px; left: 50%; transform: translateX(-50%);
+  font-size: 1rem; font-weight: 700; color: var(--gold-hi); white-space: nowrap;
 }
+.dist-bar.you .dist-lbl { font-weight: 700; color: var(--gold-hi); }
 
 /* ── Toast ──────────────────────────────────────────────── */
 #toast {
   position: fixed; top: 18px; left: 50%;
   transform: translateX(-50%) translateY(calc(-100% - 20px));
-  background: var(--gold); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2px -2px 0 var(--gold-lo), 0 6px 14px rgba(0,0,0,0.4);
-  padding: 10px 22px; font-family: var(--btn-f); font-size: 1.5rem; font-weight: 700;
-  z-index: 200; transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+  background: var(--tip); color: #000;
+  border: 1px solid #000; border-radius: 7px;
+  box-shadow: 2px 3px 4px rgba(0,0,0,0.4);
+  padding: 9px 18px; font-family: var(--btn-f); font-size: 1.35rem;
+  z-index: 200; transition: transform 0.2s ease-out;
 }
 #toast.show { transform: translateX(-50%) translateY(0); }
 
@@ -1265,14 +1203,14 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* ── Info modal ─────────────────────────────────────────── */
 .info-modal {
   position: fixed; inset: 0; z-index: 500;
-  background: rgba(0,0,0,0.7);
+  background: rgba(0,0,0,0.45);
   display: flex; align-items: center; justify-content: center;
   padding: 18px; animation: fadein .2s ease both;
 }
 .info-box {
   background: var(--panel); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 var(--highlight), inset -2px -2px 0 var(--shadow), 0 16px 40px rgba(0,0,0,0.6);
+  border: 3px solid var(--frame); border-top: 0;
+  box-shadow: 2px 3px 8px rgba(0,0,0,0.4);
   max-width: 560px; width: 100%; max-height: 80vh; overflow-y: auto;
   border-radius: 8px 8px 0 0;   /* rounded top corners like the main .window */
 }
@@ -1280,7 +1218,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    scroll the body beneath it. overflow:hidden clips the bar to the box's rounded top corners. */
 .info-box.info-box-titled { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .info-box-titled > .title-bar { border-radius: 7px 7px 0 0; flex-shrink: 0; }
-.info-box-titled > .info-content { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; }
+.info-box-titled > .info-content { line-height: 1.5; flex: 1; min-height: 0; overflow-y: auto; padding: 18px; }
 
 /* Dialogs on desktop: clicks outside the window go through to the game behind it. The last one
    clicked comes to the front. */
@@ -1288,38 +1226,36 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .info-modal.float-win > .info-box { pointer-events: auto; }
 
 /* ── Player Profile window (File → Player Profile) ───────── */
-.pf-tier { text-align: center; font-family: var(--btn-f); font-size: 1.6rem; color: var(--gold); margin-bottom: 10px; }
+.pf-tier { text-align: center; font-family: var(--btn-f); font-size: 1.6rem; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
 .pf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
 .pf-stat {
-  background: var(--cream); border: 1px solid var(--ink);
-  box-shadow: var(--raised-sm);
+  background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken);
   padding: 7px 4px; text-align: center;
 }
 .pf-stat b { display: block; font-family: var(--btn-f); font-size: 1.6rem; line-height: 1.1; color: var(--ink); }
 .pf-stat b.pf-pos { color: var(--win); }
 .pf-stat b.pf-neg { color: var(--lose); }
-.pf-stat span { font-size: 0.72rem; color: var(--shadow); text-transform: uppercase; letter-spacing: 0.08em; }
-.pf-sec { font-size: 0.78rem; color: var(--shadow); text-transform: uppercase; letter-spacing: 0.1em; margin: 10px 0 5px; }
+.pf-stat span { font-size: 1rem; color: var(--shadow); }
+.pf-sec { font-size: 1rem; font-weight: 700; color: #0046d5; margin: 10px 0 5px; }
 .pf-cal { display: grid; grid-template-columns: auto repeat(7, 1fr); gap: 4px 5px; align-items: center; }
-.pf-cal-wk { font-size: 0.62rem; color: var(--shadow); text-align: right; padding-right: 3px; white-space: nowrap; }
+.pf-cal-wk { font-size: 1rem; color: var(--shadow); text-align: right; padding-right: 3px; white-space: nowrap; }
 .pf-cal i, .pf-legend i { display: block; aspect-ratio: 1; border-radius: 2px; border: 1px solid rgba(0,0,0,0.18); }
 .pf-c-profit { background: var(--win); }
 .pf-c-loss   { background: #e08878; }  /* lighter red: finished down but not busted */
 .pf-c-bust   { background: var(--lose); }
 .pf-c-miss   { background: rgba(0,0,0,0.10); }
-.pf-legend { display: flex; gap: 12px; justify-content: center; margin-top: 6px; font-size: 0.75rem; color: var(--shadow); }
+.pf-legend { display: flex; gap: 12px; justify-content: center; margin-top: 6px; font-size: 1rem; color: var(--shadow); }
 .pf-legend span { display: flex; align-items: center; gap: 4px; }
 .pf-legend i { width: 9px; height: 9px; aspect-ratio: auto; }
 .pf-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pf-badge {
-  background: var(--cream); border: 1px solid var(--ink);
-  box-shadow: var(--raised-sm);
-  padding: 7px 2px; text-align: center; font-size: 0.78rem; color: var(--ink);
+  background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken);
+  padding: 7px 2px; text-align: center; font-size: 1rem; color: var(--ink);
   display: flex; flex-direction: column; align-items: center; gap: 2px;
 }
 .pf-badge-ic { font-size: 1.25rem; line-height: 1; }
 .pf-badge.pf-locked { opacity: 0.45; }
-.pf-badge-hint { font-family: var(--btn-f); font-size: 0.85rem; color: var(--shadow); }
+.pf-badge-hint { font-family: var(--btn-f); font-size: 1rem; color: var(--shadow); }
 /* Mobile: the longest tier titles (Down the Hole · NN days played) must stay on one line
    in the 360px modal, so the tier line steps down a size. */
 @media (max-width: 480px) {
@@ -1328,22 +1264,21 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 
 .feedback-textarea {
   width: 100%; min-height: 110px; resize: vertical;
-  background: var(--cream); color: var(--ink);
-  border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+  background: var(--field); color: var(--ink);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken);
   padding: 6px 8px;
   font-family: var(--btn-f); font-size: 1rem; line-height: 1.4;
   box-sizing: border-box;
 }
-.feedback-textarea:focus { outline: 2px solid #316AC5; outline-offset: -1px; }
+.feedback-textarea:focus { outline: 1px solid var(--select); }
 
 /* ── Dropdown menus (WinXP-style) ──────────────────────── */
 .dropdown {
   position: fixed; z-index: 400;
-  background: var(--panel);
-  border: 1px solid var(--ink);
-  box-shadow: var(--raised-sm), 3px 3px 0 rgba(0,0,0,0.5);
-  min-width: 190px; padding: 2px 0;
+  background: var(--panel2);
+  border: 1px solid var(--edge);
+  box-shadow: 3px 3px 3px rgba(0,0,0,0.35);
+  min-width: 190px; padding: 2px;
   font-family: var(--btn-f);
 }
 .dd-item {
@@ -1352,41 +1287,57 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   font-size: 1.05rem; color: var(--ink);
   cursor: pointer; white-space: nowrap; user-select: none;
 }
-.dd-item:hover:not(.dd-disabled) { background: #316AC5; color: #fff; }
+.dd-item:hover:not(.dd-disabled) { background: var(--select); color: #fff; }
 .dd-item:hover:not(.dd-disabled) .dd-key { color: rgba(255,255,255,0.7); }
-.dd-disabled { color: var(--shadow); cursor: default; }
+.dd-disabled { color: var(--edge); cursor: default; }
 .dd-key { margin-left: auto; padding-left: 16px; font-size: 0.8rem; color: var(--shadow); }
-.dd-sep { height: 0; margin: 3px 2px; border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--highlight); }
+.dd-sep { height: 0; margin: 3px 1px; border-top: 1px solid var(--edge); }
 .dd-submenu { z-index: 401; }
-.dd-item.dd-active { background: var(--gold-lo); color: var(--cream); }
-.dd-item.dd-active .dd-key { color: rgba(255,255,255,0.6); }
+.dd-item.dd-active { font-weight: 700; background: #e3ebf8; }
 .dd-archive-list { max-height: 260px; overflow-y: auto; }
 .dd-inline-sub { border-left: 1px solid var(--shadow); margin: 1px 0 1px 14px; }
 .dd-inline-sub.dd-level-2 { margin-left: 28px; }
-.dd-game-lbl { padding: 4px 22px 1px; font-size: .8rem; color: var(--shadow); letter-spacing: .08em; text-transform: uppercase; }
+.dd-game-lbl { padding: 4px 22px 1px; font-size: 1rem; color: var(--shadow); }
 .dd-game-row { display: flex; gap: 4px; padding: 2px 8px 4px 22px; flex-wrap: wrap; }
-.dd-game-btn { font-family: var(--btn-f); font-size: .95rem; padding: 1px 8px; border: 1px solid var(--shadow); background: transparent; color: var(--ink); cursor: pointer; }
-.dd-game-btn.active { background: var(--gold); border-color: var(--gold-lo); }
+.dd-game-btn { font-family: var(--btn-f); font-size: 1rem; padding: 1px 8px; border: 1px solid var(--shadow); background: transparent; color: var(--ink); cursor: pointer; }
+.dd-game-btn.active { background: #c1d2ee; border-color: var(--select); }
 .dd-game-btn:hover:not(.active) { background: var(--highlight); }
+
+/* XP tick boxes and scrollbars */
+.dropdown input[type=checkbox], .info-box input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: 13px; height: 13px; flex: none;
+  background: linear-gradient(135deg, #dcdcd7, #fff); border: 1px solid #1c5180;
+}
+.dropdown input[type=checkbox]:checked, .info-box input[type=checkbox]:checked {
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M2 5l2.5 2.6L9 2.6' fill='none' stroke='%2321a121' stroke-width='2'/%3E%3C/svg%3E") center/11px no-repeat;
+}
+.info-content, .dd-archive-list, .feedback-textarea { scrollbar-color: #c3d3fb #f3f2ec; scrollbar-width: auto; }
+@supports selector(::-webkit-scrollbar) {
+  .info-content, .dd-archive-list, .feedback-textarea { scrollbar-color: auto; }
+  .info-content::-webkit-scrollbar, .dd-archive-list::-webkit-scrollbar, .feedback-textarea::-webkit-scrollbar { width: 16px; background: #f3f2ec; }
+  .info-content::-webkit-scrollbar-thumb, .dd-archive-list::-webkit-scrollbar-thumb, .feedback-textarea::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, #cbdafc, #bdcffa); border: 1px solid #fff; outline: 1px solid #98b0e8; outline-offset: -2px; border-radius: 3px;
+  }
+}
 
 /* ── XP Notification Balloon ─────────────────────────────── */
 #xp-balloon {
   position: fixed; z-index: 300;
   width: 272px; display: none;
   /* drop-shadow wraps the body + tail together for a unified shadow */
-  filter: drop-shadow(2px 4px 10px rgba(0,0,0,0.55));
+  filter: drop-shadow(2px 3px 2px rgba(0,0,0,0.4));
 }
 #xp-balloon.xpb-visible {
   display: block; pointer-events: auto;
-  animation: xpb-in 0.28s cubic-bezier(.34,1.56,.64,1) both;
+  animation: xpb-in 0.2s ease-out both;
 }
 #xp-balloon.xpb-hiding {
   display: block; pointer-events: none;
   animation: xpb-out 0.22s ease forwards;
 }
 .xpb-inner {
-  background: #ffffe1;
-  border: 1px solid #b9a96a;
+  background: var(--tip);
+  border: 1px solid #000;
   border-radius: 6px;
   overflow: hidden; position: relative; z-index: 1;
 }
@@ -1396,9 +1347,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   position: absolute;
   bottom: -8px; right: 30px;
   width: 16px; height: 16px;
-  background: #ffffe1;
-  border-right: 1px solid #b9a96a;
-  border-bottom: 1px solid #b9a96a;
+  background: var(--tip);
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
   transform: rotate(45deg);
   z-index: 2;
 }
@@ -1419,7 +1370,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 }
 .xpb-title {
   flex: 1;
-  font-family: 'Tahoma', 'Segoe UI', sans-serif;
+  font-family: var(--f);
   font-size: 12px; font-weight: 700;
   color: #000; line-height: 1.3; letter-spacing: 0;
 }
@@ -1434,7 +1385,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .xpb-close:hover { background: rgba(196,48,48,0.14); color: #c83030; }
 .xpb-body {
   padding: 2px 10px 12px;
-  font-family: 'Tahoma', 'Segoe UI', sans-serif;
+  font-family: var(--f);
   font-size: 12px; color: #000; line-height: 1.45;
 }
 @keyframes xpb-in {
@@ -1445,6 +1396,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   from { opacity: 1; transform: translateY(0); }
   to   { opacity: 0; transform: translateY(8px); }
 }
+
+.xpb-links { display: flex; gap: 8px; margin: 8px 0; }
+.xpb-links a { flex: 1; padding: 5px 4px; text-align: center; font-weight: 700; color: #0b3fa8; background: var(--btn-face); border: 1px solid var(--btn-line); border-radius: 3px; cursor: pointer; }
 
 /* ── Desktop-only: draggable window cursor ──────────────── */
 @media (hover: hover) and (min-width: 481px) {
@@ -1466,8 +1420,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    shift between phases regardless of the text. Long values wrap inside the box
    (label over value) rather than changing its footprint. */
 .lad-read-box { flex: 1 1 0; min-width: 0; font-size: 1.25rem; color: var(--ink); font-family: var(--btn-f);
-             background: var(--panel2); border: 1px solid var(--ink);
-             box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--highlight);
+             background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken);
              padding: 4px 10px; box-sizing: border-box; line-height: 1.15; text-align: center;
              display: flex; align-items: center; justify-content: center; }
 /* flex:1 makes the card pair the slack absorber (cards stay vertically centered in
@@ -1484,20 +1437,17 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    zone lines up with the other games' bet screens, where those are direct panel children. */
 .lad-act   { min-height: 190px; margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
 .lad-act > *:first-child { margin-top: auto; }
-.lad-hl { font-family: var(--btn-f); font-size: 1.7rem; letter-spacing: .06em; color: var(--gold-hi); }
-.lad-hl-bad  { color: #ff8a80; }
-.lad-hl-good { color: #9be79b; }
+.lad-hl { font-family: var(--btn-f); font-size: 1.8rem; font-weight: 700; color: #fff; }
+.lad-hl-bad  { color: var(--lose-felt); }
+.lad-hl-good { color: var(--win-felt); }
 .lad-strip { display: flex; justify-content: center; gap: 4px; margin: 8px 0; }
-/* Rung tiles styled like the hand-progress pills (cream panel, gold "current"). */
-.lad-rung  { flex: 0 1 44px; padding: 5px 0 4px; font-size: .95rem; text-align: center;
-             font-family: var(--btn-f); background: var(--panel); color: var(--shadow);
-             border: 1px solid var(--ink); }
-.lad-rung.done  { background: var(--gold); color: var(--ink); font-weight: 700;
-                  box-shadow: inset 2px 2px 0 var(--gold-lo), inset -1px -1px 0 var(--gold-hi); }
-.lad-rung.next  { color: var(--gold-lo); font-weight: 700; border-color: var(--gold);
-                  box-shadow: var(--raised-sm); }
-.lad-rung.crash { background: var(--lose); color: #fff; font-weight: 700;
-                  box-shadow: inset 1px 1px 0 var(--lose-hi), inset -1px -1px 0 #7a0000; }
+/* Step tiles: yellow once climbed, white outline for the next one. */
+.lad-rung  { flex: 0 1 44px; padding: 5px 0 4px; font-size: 1rem; text-align: center;
+             font-family: var(--btn-f); color: rgba(255,255,255,0.8);
+             border: 1px solid rgba(255,255,255,0.4); }
+.lad-rung.done  { background: var(--gold); border-color: var(--ink); color: #000; font-weight: 700; }
+.lad-rung.next  { background: var(--panel); border-color: var(--panel); color: #000; font-weight: 700; }
+.lad-rung.crash { background: var(--lose); border-color: var(--lose); color: #fff; font-weight: 700; }
 .lad-gold { color: var(--gold-lo); }
 .lad-bad  { color: var(--lose-felt); }
 .lad-good { color: var(--win-hi); }
@@ -1578,14 +1528,14 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel { flex: 1 0 auto; }
   .panel { padding: 8px; min-height: 0; gap: 6px; }
   .divider { margin: 2px 0; }
-  .title-bar { font-size: 18px; }
-  .menu-bar { padding: 0 6px 0 0; font-size: 0.9rem; gap: 0; }
+  .title-bar { font-size: 15px; }
+  .menu-bar { padding: 0 6px 0 0; font-size: 1rem; gap: 0; }
   .menu-bar .mb-item { padding: 2px 6px; }
   .chip-badge { font-size: 1.15rem; padding: 0 6px; }
   .mod-banner { padding: 6px 10px; gap: 2px; margin-bottom: 6px; flex-direction: column; align-items: stretch; }
   .mod-banner-slim .mod-banner-r { display: none; }
   .mod-banner-l { display: flex; flex-direction: row; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
-  .mod-banner-label { font-size: 0.85rem; letter-spacing: 0.08em; flex-shrink: 0; }
+  .mod-banner-label { font-size: 1rem; flex-shrink: 0; }
   .mod-banner-title { font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .mod-banner-r { font-size: 1.05rem; text-align: left; }
   .tb-detail, .btn-detail, .dot-detail { display: none; }
@@ -1593,7 +1543,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .sb-prefix, .sb-suffix { display: none; }
   /* Section labels */
   .sec { font-size: 1.2rem; margin-bottom: 3px; }
-  .uth-result-panel .sec { font-size: 0.8rem; margin-bottom: 2px; }
+  .uth-result-panel .sec { font-size: 1rem; margin-bottom: 2px; }
   /* Progress dots */
   .dots-row { margin: 0; gap: 5px; }
   .hand-dot { padding: 2px 6px; font-size: 1.2rem; }
@@ -1623,10 +1573,10 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#uth-actions-ui) .card.sm .csuit { font-size: 1.4rem; }
   /* Roulette board: reduce row heights; horizontal scroll is acceptable */
   .rboard, .rboard-sub { grid-template-columns: 22px repeat(12, 1fr) 32px; }
-  .r2to1, .rout { font-size: 0.95rem; }
+  .r2to1, .rout { font-size: 1rem; }
   .rboard { grid-template-rows: 23px 23px 23px; }
   .rboard-sub { grid-auto-rows: 19px; }
-  .rn { font-size: 0.9rem; }
+  .rn { font-size: 1rem; }
   /* A full bet list must fit a window that can't grow, with the board fully
      visible and nothing scrolling. Keep the inter-element margins and the
      placed-bets rows tight so 5 bets still fit at 375×812. */
@@ -1636,7 +1586,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(.bj-bet-table) > #db,
   .panel:has(#uth-summary) > #db { max-width: 316px; }
   .panel:has(#r-bets-zone) #r-bets-zone { max-width: 316px; min-height: 52px; }
-  .panel:has(#r-bets-zone) #r-sel-box { max-width: 316px; font-size: 0.85rem; padding: 2px 8px; }
+  .panel:has(#r-bets-zone) #r-sel-box { max-width: 316px; font-size: 1rem; padding: 2px 8px; }
   .panel:has(#r-bets-zone) .r-bet-center { gap: 3px; }
   .panel:has(#r-bets-zone) { gap: 4px; }
   /* Keeps the roulette chips at the same height as in the other games. The 16px makes up for this
@@ -1645,13 +1595,18 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#r-bets-zone) > .divider { margin: 2px 0; }
   .panel:has(#r-bets-zone) .rbz-title { font-size: 1.15rem; padding: 0 0 3px; }
   .panel:has(#r-bets-zone) .rbz-item { line-height: 1.05; }
-  .panel:has(#r-bets-zone) .rbz-win { font-size: 0.82rem; }
+  .panel:has(#r-bets-zone) .rbz-win { font-size: 0.92rem; gap: 1px; }
+  .r-bets-zone { padding: 5px 7px; }
+  .rbz-grid { gap: 2px 8px; }
+  .rbz-item { gap: 3px; }
+  .rbz-win button { padding: 0 1px 0 4px; }
+  .rbz-note { font-size: 1rem; }
   /* Spin-screen bets box: same mobile cap + font-shrink as the bet screen's #r-bets-zone, so the
      full bet set fits 360 without horizontal scroll. */
   .panel:has(#rwheel) .r-bets-zone { max-width: 316px; }
   .panel:has(#rwheel) .rbz-title { font-size: 1.15rem; padding: 0 0 3px; }
   .panel:has(#rwheel) .rbz-item { line-height: 1.05; }
-  .panel:has(#rwheel) .rbz-win { font-size: 0.82rem; }
+  .panel:has(#rwheel) .rbz-win { font-size: 0.92rem; gap: 1px; }
   .panel:has(#rwheel) .rbz-lbl { font-size: 1rem; }
   /* Single-bet mod on mobile: enlarge, but keep the selection line short enough not to overflow 360. */
   .panel:has(#r-bets-zone) .r-one .r-sel-box { font-size: 1rem; }
@@ -1674,7 +1629,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      narrowest phone. */
   .chip-row { flex-wrap: nowrap; gap: 5px; }
   .chbtn { width: 44px; height: 44px; }
-  .ch-1000 > span { font-size: 0.95rem; }
+  .ch-1000 > span { font-size: 1rem; }
   /* Clear, bet box and All In stay on one row on phones too. The box gives up width first, so on
      phones it isn't as wide as the box on other screens. */
   .bet-row { gap: 6px; flex-wrap: nowrap; max-width: none; }
@@ -1687,13 +1642,13 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* BJ bet table: compact slots on mobile */
   .bj-bet-table { gap: 4px; padding: 2px 0; }
   .card-slot { width: 44px; height: 62px; border-width: 1.5px; }
-  .bj-bet-slot-lbl { font-size: 0.78rem; letter-spacing: 0.14em; }
-  .felt-rules { font-size: 0.72rem; letter-spacing: 0.12em; padding: 2px 0; line-height: 1.3; }
+  .bj-bet-slot-lbl { font-size: 1rem; }
+  .felt-rules { font-size: 1rem; padding: 2px 0; line-height: 1.35; }
   /* Intro game manifest */
   .gm-row { grid-template-columns: 22px 1fr; gap: 8px; padding: 5px 10px; }
   .rnd-ic { font-size: 1.1rem; }
   .rnd-nm { font-size: 1.3rem; }
-  .rnd-dc { font-size: 0.85rem; white-space: nowrap; margin-top: 1px; }
+  .rnd-dc { font-size: 1rem; white-space: nowrap; margin-top: 1px; }
   /* Action buttons */
   .act-btns { gap: 6px; }
   .act-btn { font-size: 1.1rem; padding: 12px 5px; white-space: normal; }
@@ -1708,7 +1663,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      adding up to the same total or the chart moves. */
   .results-panel #dist-title { margin-top: 2px !important; margin-bottom: 15px !important; }
   .dist-bars { height: 50px; margin-top: 8px; margin-bottom: 8px; }
-  .share-box { padding: 5px 14px; font-size: 0.9rem; line-height: 1.18; }
+  .share-box { padding: 5px 14px; font-size: 1rem; line-height: 1.18; }
   /* BJ split result */
   .bj-split-result .result-hl { font-size: 1.55rem; margin-bottom: 0; }
   .bj-split-result .result-sub { font-size: 1.08rem; margin-bottom: 0; }
@@ -1719,7 +1674,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-sr-dealer .card.sm { width: 40px; height: 56px; }
   .bj-sr-hands { margin-bottom: 0 !important; gap: 6px !important; }
   /* Split hands */
-  .bj-split-lbl { font-size: 0.86rem; white-space: nowrap; margin-bottom: 2px; }
+  .bj-split-lbl { font-size: 1rem; white-space: nowrap; margin-bottom: 2px; }
   .bj-split-val { font-size: 1.4rem; }
   .bj-active-lbl { font-size: 1.3rem; }
   .bj-split-active .card.lg { width: 76px; height: 106px; }
@@ -1743,7 +1698,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* Smaller dividers so split hands fit above the bet box and buttons. */
   .panel:has(.bj-split-active) .divider { margin: 2px 0; }
   /* UTH */
-  .uth-summary { font-size: 0.9rem; }
+  .uth-summary { font-size: 1rem; }
   /* UTH blind pay table */
   .pname { font-size: 1.1rem; }
   .ppay  { font-size: 1.0rem; }
@@ -1773,7 +1728,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      height) now that the corner indices are tucked tight: see the tiny-card block above. */
   .bj-sr-hands .card.sm .csuit { font-size: 1.4rem; }
   .bj-sr-hands .hand-val { font-size: 1.1rem !important; }
-  .bj-sr-hands .sec { font-size: 0.84rem !important; }
+  .bj-sr-hands .sec { font-size: 1rem !important; }
   /* 4-way cards are the smallest (39–40px): shrink the corner rank+suit so the
      now-restored corner suit sits proportionately (like the bigger split cards)
      and stays clear of the center pip. */
@@ -1790,7 +1745,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .sr-3 .bj-sr-hands .card.sm { width: 50px; height: 70px; }
   .sr-3 .card.sm .csuit { font-size: 1.7rem; }
   .sr-3 .hand-val { font-size: 1.3rem !important; }
-  .sr-3 .bj-sr-hands .sec { font-size: 0.92rem !important; }
+  .sr-3 .bj-sr-hands .sec { font-size: 1rem !important; }
   /* UTH showdown: override inline divider margins */
   .uth-result-panel .uth-cards-col .divider { margin: 2px 0 !important; }
   .uth-result-panel .uth-hand-name { font-size: 1.05rem !important; margin-top: 1px !important; }
@@ -1846,7 +1801,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 @media (max-width: 480px) and (min-height: 800px) {
   .panel.results-panel { gap: 12px; }
   /* Keep the title centered between the results box and the chart top (see base rule). */
-  .results-panel #dist-title { margin-top: 4px !important; margin-bottom: 18px !important; }
+  .results-panel #dist-title { margin-top: 6px !important; margin-bottom: 16px !important; }
   .results-panel .dist-bars { height: 58px; }
   /* Use the spare space for slightly bigger cards. The limit is an iPhone 15 (393×852) with
      Safari's toolbar showing. */
@@ -1856,7 +1811,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .uth-result-panel .card.md .ct-s, .uth-result-panel .card.sm .ct-s { font-size: 0.72rem; }
   .uth-result-panel .result-hl { font-size: 2.15rem; }
   .uth-result-panel .uth-hand-name { font-size: 1.12rem !important; }
-  .uth-result-panel .sec { font-size: 0.86rem; }
+  .uth-result-panel .sec { font-size: 1rem; }
   .panel > div[style*="gap:16px"] .card.sm { width: 54px; height: 76px; }
   .panel > div[style*="gap:16px"] .card.sm .csuit { font-size: 1.65rem; }
   .panel > div[style*="gap:16px"] .hand-val { font-size: 1.55rem !important; }
@@ -1865,7 +1820,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* Everything has to fit on an iPhone 15 without scrolling once the chart loads, so keep these
      modest. */
   .panel.results-panel { gap: 13px; }
-  .results-panel #dist-title { margin-top: 6px !important; margin-bottom: 20px !important; }
+  .results-panel #dist-title { margin-top: 8px !important; margin-bottom: 18px !important; }
   .results-panel .results-tier { font-size: 1.15rem; }
   .results-panel .big-chips { font-size: 3.2rem !important; }
   .results-panel .results-streak { font-size: 1.4rem; }
@@ -1913,7 +1868,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .divider { margin: 2px 0; }
 
   /* Chrome */
-  .title-bar { font-size: 26px; padding: 5px 8px; }
+  .title-bar { font-size: 17px; padding: 5px 5px 5px 8px; }
   .chip-badge { font-size: 1.55rem; padding: 1px 12px; }
   .menu-bar { font-size: 1.18rem; padding: 0 8px 0 0; }
   .menu-bar .mb-item { padding: 4px 10px; }
@@ -2075,7 +2030,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-sr-hands .card.sm { width: 45px; height: 63px; }
   .bj-sr-hands .card.sm .csuit { font-size: 1.15rem; }
   .bj-sr-hands .hand-val { font-size: 1.1rem !important; margin-top: 1px !important; }
-  .bj-sr-hands .sec { font-size: 0.94rem !important; }
+  .bj-sr-hands .sec { font-size: 1rem !important; }
   /* 2-/3-hand result splits: single row + ~70px spare on short desktop. */
   .sr-2 .bj-sr-dealer .card.sm { width: 66px; height: 92px; }
   .sr-2 .bj-sr-hands .card.sm { width: 76px; height: 106px; }
@@ -2117,7 +2072,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* UTH bet chips block (preflop/flop/turn/reveal): compact margin + inner padding */
   .uth-bet-chips { margin: 4px 0 !important; gap: 8px !important; }
   .uth-bet-chip { padding: 4px 14px !important; }
-  .uth-bet-chip > div:first-child { font-size: 0.78rem !important; }
+  .uth-bet-chip > div:first-child { font-size: 1rem !important; }
   .uth-bet-chip > div:last-child { font-size: 1.4rem !important; }
 
   /* ── UTH bet screen ───────────────────────────── */
@@ -2143,9 +2098,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#r-bets-zone) #db { margin-top: 2px !important; }  /* match UTH bet's bet->Deal gap so the chip selector lands at the same Y */
   .panel:has(#uth-summary) > .divider { margin: 5px 0; }
   .panel:has(.bj-bet-table) > .dots-row + .divider { margin-top: 5px; }  /* match UTH bet's dots->divider gap */
-  .panel:has(#uth-summary) .ptable { padding: 5px 14px; gap: 1px 18px; }
-  .panel:has(#uth-summary) .pname { font-size: 1rem; }
-  .panel:has(#uth-summary) .ppay  { font-size: 0.95rem; }
+  .panel:has(#uth-summary) .ptable { padding: 7px 16px; gap: 2px 18px; }
+  .panel:has(#uth-summary) .pname { font-size: 1.3rem; }
+  .panel:has(#uth-summary) .ppay  { font-size: 1.3rem; }
 
   /* ── UTH play (preflop / flop / turn) ─────────── */
   /* 4 sections + dividers + bet chips + actions: keep things tight */
@@ -2169,8 +2124,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .uth-result-panel .card.sm .ct-r { font-size: 0.82rem; }
   .uth-result-panel .card.sm .ct-s { font-size: 0.68rem; }
   .uth-result-panel .card.sm .ct-r[data-r="10"] { font-size: 0.68rem !important; }
-  .uth-result-panel .sec { font-size: 0.88rem; margin-bottom: 0; }
-  .uth-hand-name { font-size: 0.92rem !important; margin-top: 1px !important; }
+  .uth-result-panel .sec { font-size: 1rem; line-height: 1; margin-bottom: 3px; }
+  .uth-hand-name { font-size: 1rem !important; margin-top: 1px !important; }
   .uth-result-panel .uth-bets-grid { gap: 0 14px; margin-bottom: 2px; }
   .uth-result-panel .irow { margin-top: 2px !important; padding: 3px 12px !important; }
   /* No margin-top here: the box→button spacing is the .game-controls gap, kept uniform across screens
@@ -2188,8 +2143,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* ── Roulette ─────────────────────────────────── */
   /* Board cells fill more of the wider window */
   .rboard, .rboard-sub { gap: 3px; }
-  .rboard { grid-template-rows: 46px 46px 46px; grid-template-columns: 34px repeat(12, 1fr) 46px; }
-  .rboard-sub { grid-auto-rows: 38px; grid-template-columns: 34px repeat(12, 1fr) 46px; }
+  .rboard { grid-template-rows: repeat(3, var(--r-cell)); grid-template-columns: 34px repeat(12, 1fr) 46px; }
+  .rboard-sub { grid-auto-rows: calc(var(--r-cell) - 8px); grid-template-columns: 34px repeat(12, 1fr) 46px; }
   .rn { font-size: 1.3rem; }
   .r2to1, .rout { font-size: 1.45rem; }
   /* Roulette's selection + bets boxes track the desktop chip cluster (56px chips → 452px). */
@@ -2222,8 +2177,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      block) has no spare height, and the chart now reserves margin for the You label (top) and
      bucket labels (bottom), so the rows/hero give that space back. */
   .results-panel { padding: 5px 28px !important; gap: 2px !important; }
-  .results-panel .big-chips { font-size: 2.5rem !important; }
-  .results-panel .results-tier { font-size: 0.98rem; margin-bottom: 1px; }
+  .results-panel .big-chips { font-size: 3rem !important; }
+  .results-panel .results-tier { font-size: 1rem; margin-bottom: 1px; }
   .results-panel .results-streak { font-size: 1.15rem; margin: 2px 0 4px; }
   /* !important to beat the inline margin-bottom:6px and let the title's split margins
      center it between the box and the chart (see the desktop #dist-title rule below). */
@@ -2236,13 +2191,13 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .results-panel .lb-row { padding: 2px 16px !important; }
   /* There's almost no spare height at 1280×800 once the chart shows, so margins and line height are
      small here. Taller windows get more below. */
-  .results-panel .share-box { font-size: 0.96rem; padding: 5px 12px; line-height: 1.2; }
+  .results-panel .share-box { font-size: 1rem; padding: 5px 12px; line-height: 1.2; }
   /* Centre the chart title between the box above and the "You" label below. If the chart's top
      margin changes, change this too. */
-  #dist-title { margin-top: 6px !important; margin-bottom: 3px !important; }
+  #dist-title { margin-top: 11px !important; margin-bottom: 0 !important; line-height: 1.1; }
   /* The "You" label sits above the bars and the number labels sit below them. Neither takes up
      space of its own, so these margins make room for them. */
-  .dist-bars { height: 34px; margin: 22px 4px 27px; }
+  .dist-bars { height: 38px; margin: 31px 4px 25px; }
   /* Keep the results to about 620px wide so they don't stretch across big windows. */
   /* width:100% is needed. Without it the chart shrinks to almost nothing, because auto margins turn
      off stretching. */
@@ -2305,8 +2260,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
     gap: 10px;
   }
   .panel:has(.r-res-num) > div:has(> .r-res-num) { margin-top: auto; }
-  .panel:has(.r-res-num) > .btn-gold:last-child,
-  .panel:has(.r-res-num) > div:last-child:has(> .btn-gold:last-child) { margin-bottom: auto; }
   .panel:has(.r-res-num) .r-res-num {
     width: 108px;
     height: 108px;
@@ -2376,7 +2329,19 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(> #db:last-child) .bj-bet-table { gap: 6px; padding: 4px 0; }
   .panel:has(> #db:last-child) .card-slot { width: 56px; height: 78px; }
   .panel:has(> #db:last-child) .bj-bet-slot-lbl { font-size: 1rem; }
-  .panel:has(> #db:last-child) .felt-rules { font-size: 0.95rem; padding: 4px 0; }
+  .panel:has(> #db:last-child) .felt-rules { font-size: 1rem; padding: 4px 0; }
+}
+/* Short desktop windows: a shorter roulette board, so Final Spin fits on screen. */
+@media (min-width: 1024px) and (max-height: 879px) {
+  :root { --r-cell: 38px; }
+  .panel:has(#r-bets-zone) .r-board-wrap { padding-bottom: 0; }
+  .panel:has(#r-bets-zone) > .divider { margin: 2px 0; }
+  .panel:has(#r-bets-zone) .r-bet-center { gap: 4px; }
+  .panel:has(#r-bets-zone) .r-sel-box { padding: 3px 12px; font-size: 1.25rem; }
+  .panel:has(#r-bets-zone) .r-bets-zone { padding: 3px 12px; }
+  .panel:has(#r-bets-zone) .rbz-title { font-size: 1.25rem; padding: 0 0 2px; }
+  .panel:has(#r-bets-zone) .rbz-item { padding: 0 !important; margin-bottom: 1px !important; }
+  .panel:has(#r-bets-zone) .rbz-lbl { font-size: 1.25rem; }
 }
 /* Short desktop windows: smaller split cards, so the totals below them stay visible. */
 @media (min-width: 1024px) and (max-height: 879px) {
@@ -2431,9 +2396,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#uth-summary) .chbtn > span { font-size: 1.3rem; }
   .panel:has(#uth-summary) .bet-amt span:last-child { font-size: 1.85rem; }
   /* Roomy desktop: grow the pay-table box into some of the slack (wider + larger text). */
-  .panel:has(#uth-summary) .ptable { padding: 6px 16px; gap: 2px 20px; max-width: 340px; }
-  .panel:has(#uth-summary) .pname { font-size: 1.1rem; }
-  .panel:has(#uth-summary) .ppay  { font-size: 1.05rem; }
+  .panel:has(#uth-summary) .ptable { padding: 6px 16px; gap: 2px 20px; }
+  .panel:has(#uth-summary) .pname { font-size: 1.5rem; }
+  .panel:has(#uth-summary) .ppay  { font-size: 1.5rem; }
 
   /* BJ normal play: grow cards/UI on taller windows */
   .panel:has(#bj-player-hand) .card.lg { width: 104px; height: 146px; }
@@ -2503,7 +2468,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .results-panel .res-row .ik,
   .results-panel .res-row .iv { font-size: 1.25rem !important; }
   .results-panel .res-net { font-size: 1.45rem !important; }
-  .results-panel .share-box { font-size: 0.98rem; padding: 6px 14px; line-height: 1.3; }
+  .results-panel .share-box { font-size: 1rem; padding: 6px 14px; line-height: 1.3; }
   .dist-bars { height: 42px; margin: 18px 4px 25px; }
   /* .dist-bars top margin is 18px here → re-center the title (see desktop base rule). */
   #dist-title { margin-top: 4px !important; margin-bottom: 5px !important; }
@@ -2527,7 +2492,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#uth-actions-ui) .card.sm .ct-r[data-r="10"] { font-size: 0.78rem !important; }
   .panel:has(#uth-actions-ui) .uth-bet-chips { margin: 5px 0 !important; gap: 12px !important; }
   .panel:has(#uth-actions-ui) .uth-bet-chip { padding: 6px 16px !important; }
-  .panel:has(#uth-actions-ui) .uth-bet-chip > div:first-child { font-size: 0.92rem !important; }
+  .panel:has(#uth-actions-ui) .uth-bet-chip > div:first-child { font-size: 1rem !important; }
   .panel:has(#uth-actions-ui) .uth-bet-chip > div:last-child { font-size: 1.8rem !important; }
   .panel:has(#uth-actions-ui) .act-btn,
   .panel:has(#uth-actions-ui) .btn-gold { padding: 12px 14px; font-size: 1.45rem; }
@@ -2562,9 +2527,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#uth-summary) .chip-row { gap: 14px; margin: 4px 0 14px; }
   .panel:has(#uth-summary) #uth-summary { font-size: 1.6rem; margin: 6px 0 !important; }
   /* Tallest desktops have the most slack: grow the pay-table box a little more. */
-  .panel:has(#uth-summary) .ptable { padding: 7px 18px; gap: 2px 22px; max-width: 360px; }
-  .panel:has(#uth-summary) .pname { font-size: 1.15rem; }
-  .panel:has(#uth-summary) .ppay  { font-size: 1.1rem; }
+  .panel:has(#uth-summary) .ptable { padding: 7px 18px; gap: 2px 22px; }
+  .panel:has(#uth-summary) .pname { font-size: 1.6rem; }
+  .panel:has(#uth-summary) .ppay  { font-size: 1.5rem; }
   /* 2-/3-hand result splits: wide window removes the narrow-panel width cap,
      so cards can grow larger than the 1024-tier value. */
   .sr-2 .bj-sr-dealer .card.sm { width: 92px; height: 129px; }
@@ -2678,9 +2643,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#r-bets-zone) #db { margin-top: 2px !important; }  /* match UTH bet's bet->Deal gap + the play box->button gap so the box Y matches */
   .panel:has(#uth-summary) > .divider { margin: 8px 0; }
   .panel:has(.bj-bet-table) > .dots-row + .divider { margin-top: 8px; }  /* match UTH bet's dots->divider gap */
-  .panel:has(#uth-summary) .ptable { padding: 6px 16px; gap: 2px 20px; max-width: 340px; }
-  .panel:has(#uth-summary) .pname { font-size: 1.1rem; }
-  .panel:has(#uth-summary) .ppay  { font-size: 1.05rem; }
+  .panel:has(#uth-summary) .ptable { padding: 6px 16px; gap: 2px 20px; }
+  .panel:has(#uth-summary) .pname { font-size: 1.5rem; }
+  .panel:has(#uth-summary) .ppay  { font-size: 1.5rem; }
 
   /* UTH mid-hand (preflop/flop/turn): largest cards/UI on the tallest windows */
   .panel:has(#uth-actions-ui) { gap: 6px; }
@@ -2772,18 +2737,78 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#r-bets-zone) #db { margin-top: 2px !important; }  /* match UTH bet's bet->Deal gap + the play box->button gap so the box Y matches */
   .panel:has(#uth-summary) > .divider { margin: 8px 0; }
   .panel:has(.bj-bet-table) > .dots-row + .divider { margin-top: 8px; }  /* match UTH bet's dots->divider gap */
-  .panel:has(#uth-summary) .ptable { padding: 6px 16px; gap: 2px 20px; max-width: 360px; }
-  .panel:has(#uth-summary) .pname { font-size: 1.1rem; }
-  .panel:has(#uth-summary) .ppay  { font-size: 1.05rem; }
+  .panel:has(#uth-summary) .ptable { padding: 6px 16px; gap: 2px 20px; }
+  .panel:has(#uth-summary) .pname { font-size: 1.5rem; }
+  .panel:has(#uth-summary) .ppay  { font-size: 1.5rem; }
 }
 
 /* ── Big monitors
       The window stops growing at about 880×960, which looks tiny on a large monitor, so zoom
       everything in. This checks the height too, so a wide but short monitor doesn't end up
       scrolling. A 4K monitor at the usual 150% scaling counts as 2560×1440. */
+/* Laptops: the game is laid out for a window about 800px tall. On anything shorter, zoom out a little so
+   the buttons at the bottom are always on screen. */
+@media (min-width: 1024px) and (max-height: 779px) { .app { zoom: 0.92; } }
+@media (min-width: 1024px) and (max-height: 735px) { .app { zoom: 0.85; } }
+@media (min-width: 1024px) and (max-height: 679px) { .app { zoom: 0.78; } }
 @media (min-width: 2560px) and (min-height: 1400px) {
   .app { zoom: 1.25; }   /* 960px window → ~1200px, fits 1440px tall */
 }
 @media (min-width: 3840px) and (min-height: 2100px) {
   .app { zoom: 1.8; }    /* 960px window → ~1728px, fits 2160px tall */
 }
+
+/* ── Classic style ─────────────────────────────────────────
+   The look from before v1.101: pixel font, chunky edges, glowing table, dark background. Picked in
+   File → Preferences → Style, which adds .style-classic to the page. Only looks belong here, never
+   sizes or positions, so both styles share one layout. */
+body.style-classic {
+  --desktop: #142a22; --panel: #dcd2b6; --frame: #1a1814;
+  --btn-f: 'VT323', 'Courier New', monospace; --title-f: var(--btn-f);
+  --btn-face: #dcd2b6; --gold-face: #c4933a; --btn-down: #d0c5a6;
+  --btn-plain: inset 1.5px 1.5px 0 #fbf5dc, inset -2.5px -2.5px 0 #5a5238;
+  --btn-main: inset 1.5px 1.5px 0 #dfb95e, inset -2.5px -2.5px 0 #7a5a18;
+  --btn-hover: var(--btn-plain);
+  --sunken: inset 1px 1px 0 #5a5238, inset -1px -1px 0 #fbf5dc;
+  background:
+    repeating-linear-gradient(0deg, #081612 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, #081612 0 1px, transparent 1px 4px),
+    #142a22;
+  background-attachment: fixed;
+}
+body.style-classic:not(.felt-maroon) { --felt: #1d6e4d; --felt-edge: #0b2e21; }
+@media (min-width: 1024px) {
+  body.style-classic::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.45) 100%);
+  }
+}
+.style-classic :is(.menu-bar, .status-bar, .mod-banner-title, .mod-banner-label, .hand-dot, .rbz-item) { line-height: 1; }
+.style-classic .rbz-note { padding: 0; }
+.style-classic .rbz-win button { font-size: 1.1rem; }
+.style-classic .title-bar { font-weight: 400; font-size: 1.3rem; text-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
+body.style-classic:not(.theme-olive, .theme-silver, .theme-green) {
+  --title-grad: linear-gradient(180deg, #8fb6f2 0%, #3a82e8 4%, #1060d4 36%, #0a50c0 62%, #1262d4 78%, #0840a0 100%);
+}
+.style-classic .tb-icon { background: none; color: #fff; }
+.style-classic .tb-btn { border-color: rgba(0,40,150,0.65); }
+.style-classic .panel {
+  background-image: radial-gradient(ellipse at 50% 30%, rgba(150,215,190,0.25) 0%, transparent 60%, rgba(0,0,0,0.3) 100%);
+}
+.style-classic :is(.btn-gold, .act-btn, .ch-clear, .ch-allin, .pc-option, .rout, .r2to1, .xpb-links a) { border-radius: 0; }
+.style-classic :is(.act-btn, .ch-clear, .pc-option, .rout, .r2to1):not(:disabled):not(.primary):not(.r-sel):not(:active) { box-shadow: var(--btn-plain); }
+.style-classic :is(.btn-gold:not(.btn-quiet), .act-btn.primary, .ch-allin):not(:disabled):not(:active) { box-shadow: var(--btn-main); }
+.style-classic :is(.btn-gold, .act-btn, .ch-clear, .ch-allin, .rout, .r2to1):not(:disabled):hover { filter: brightness(1.05); }
+.style-classic :is(.rn, .rout, .r2to1, .rbz-item, .rnd-nm) { font-weight: 700; }
+.style-classic .mod-banner { border-color: var(--ink); box-shadow: inset 1px 1px 0 #fbf5dc, inset -2px -2px 0 #5a5238; }
+.style-classic .mod-banner:hover { background: linear-gradient(180deg, #f9f1cc, #f0e0a8); color: var(--ink); }
+.style-classic .logo-sub { color: var(--ink); }
+.style-classic :is(.sec, .mod-banner-label, .intro-prog-label, .logo-sub, .bj-bet-slot-lbl, .felt-rules, .results-tier) { text-transform: uppercase; letter-spacing: 0.12em; }
+.style-classic .hand-dot:not(.cur) { background: rgba(220,210,182,0.6); border-color: var(--ink); color: #3b3626; }
+.style-classic .hand-dot.won .dot-detail { color: #0b5e20; }
+.style-classic .hand-dot.lost .dot-detail { color: #9c1414; }
+.style-classic .card { box-shadow: 0 2px 0 rgba(0,0,0,0.2), 0 4px 8px rgba(0,0,0,0.25); }
+.style-classic :is(.r-bets-zone, .r-sel-box, .uth-result-panel, .uth-result-panel .sec) { line-height: 1; } /* this font has taller lines */
+.style-classic .uth-hand-name { line-height: 0.9; }
+.style-classic .card-slot { border: 2px dashed rgba(251,245,220,0.3); }
+.style-classic .toast, .style-classic #toast { background: var(--gold); border-radius: 0; }

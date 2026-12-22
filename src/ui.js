@@ -16,7 +16,7 @@ function fmtK(n){
   return sgn+s+unit;
 }
 const sign=n=>n>=0?'+'+fmt(n):fmt(n);
-const col=n=>n>0?'#1fa845':n<0?'#e03535':'#000';
+const col=n=>n>0?'#0b7326':n<0?'#b81c1c':'#000';
 // The same for text straight on the green table, where the colours above are too dark to read.
 const colFelt=n=>n>0?'var(--win-felt)':n<0?'var(--lose-felt)':'var(--cream)';
 
@@ -133,7 +133,7 @@ function hdr(sub){
     <span class="mb-item" onclick="toggleMenu('file',this);event.stopPropagation()"><u>F</u>ile</span>
     <span class="mb-item" onclick="toggleMenu('help',this);event.stopPropagation()"><u>H</u>elp</span>
     <span class="mb-item" onclick="showDonate();event.stopPropagation()"><u>D</u>onate</span>
-    ${DEV_OVERRIDE ? `<span class="mb-item" style="color:var(--gold)" onclick="toggleMenu('dev',this);event.stopPropagation()"><u>D</u>eveloper</span>` : ''}
+    ${DEV_OVERRIDE ? `<span class="mb-item" onclick="toggleMenu('dev',this);event.stopPropagation()"><u>D</u>eveloper</span>` : ''}
     <span class="mb-right"><span id="${DOM.chipBadge}" class="chip-badge">${icon('chip')} ${cfmt(S.chips)}</span></span>
   </div>
   <div id="${DOM.hdrSub}" style="display:none">${sub||''}</div>`;
@@ -150,8 +150,8 @@ function modBannerHTML(slim=false){
   // The banner is a button (raised bevel, see LAYOUT.md): clicking opens today's modifier help.
   return `<div class="mod-banner${slim?' mod-banner-slim':''}" onclick="showActiveModInfo()" title="View modifier details">
     <div class="mod-banner-l">
-      <div class="mod-banner-label">TODAY'S MODIFIER</div>
-      <div class="mod-banner-title">${icon('sparkle', { fill: true, cls: 'mod-star' })} ${modTitle}</div>
+      <div class="mod-banner-label">Today's modifier</div>
+      <div class="mod-banner-title">${icon('star', { fill: true, cls: 'mod-star' })} ${modTitle}</div>
     </div>
     <div class="mod-banner-r">${modDesc||''}</div>
   </div>`;

@@ -524,7 +524,7 @@ function bjDealerHTML(){
       ${valHTML}`
     :`<div class="sec">Dealer Shows${peekRevealed()?` · <span style="color:var(--gold-hi);font-size:.7rem">${icon('eye')} Peeked</span>`:''}</div>
       <div class="dealer-hand-row">
-        <div class="hand">${cardHTML(S.bjDealer[0],'lg','',S.bjDealerAnimFrom<=0?0.9:0,S.bjDealerAnimFrom<=0)} ${peekRevealed()?cardHTML(S.bjDealer[1],'lg','box-shadow:0 0 18px 5px rgba(196,147,58,.65);border-radius:8px',0,false):cardHTML('back','lg')}</div>
+        <div class="hand">${cardHTML(S.bjDealer[0],'lg','',S.bjDealerAnimFrom<=0?0.9:0,S.bjDealerAnimFrom<=0)} ${peekRevealed()?cardHTML(S.bjDealer[1],'lg','box-shadow:0 0 0 3px var(--gold-hi)',0,false):cardHTML('back','lg')}</div>
         ${peekBtnHTML()}
       </div>
       ${valHTML}`;
@@ -559,7 +559,7 @@ function peekBtnHTML(){
   const limit=getMod('peek');
   if(!limit||S.peeksUsed>=limit) return '';
   const left=limit-S.peeksUsed;
-  return `<div id="${DOM.peekBtnWrap}"><button class="btn-peek-glow" onclick="doPeek()" style="background:rgba(196,147,58,.12);border:1.5px solid rgba(196,147,58,.5);color:var(--gold-hi);padding:11px 20px;border-radius:8px;font-size:1.25rem;font-weight:700;letter-spacing:.06em;cursor:pointer;touch-action:manipulation;line-height:1.15;white-space:nowrap">${icon('magnifying-glass')} Peek<span style="display:block;font-size:.78rem;font-weight:400;opacity:.7;letter-spacing:.04em">${left} left today</span></button></div>`;
+  return `<div id="${DOM.peekBtnWrap}"><button class="btn-peek-glow" onclick="doPeek()" style="background:var(--btn-face);border:1px solid var(--btn-line);color:var(--ink);padding:8px 16px;border-radius:3px;font-size:1.25rem;font-weight:700;cursor:pointer;touch-action:manipulation;line-height:1.15;white-space:nowrap">${icon('magnifying-glass')} Peek<span style="display:block;font-size:1rem;font-weight:400">${left} left today</span></button></div>`;
 }
 
 // The current hand index for the active dealer-card screen, or -1 if peek doesn't apply here.
@@ -581,7 +581,7 @@ function doPeek(){
   });
   const btn=document.getElementById(DOM.peekBtnWrap);
   if(btn) btn.style.display='none';
-  const glow='box-shadow:0 0 18px 5px rgba(196,147,58,.65);border-radius:8px';
+  const glow='box-shadow:0 0 0 3px var(--gold-hi)';
   if(S.screen==='bj'){
     const sec=document.getElementById(DOM.bjDealerSection);
     if(sec){
@@ -719,7 +719,7 @@ function screenBJ(){
     ${(S.bjCelebrating||isBJ(S.bjPlayer))
       ?`<div style="${S.bjDealerReveal?'':'animation:fadein .4s .6s ease both'}">
           <div class="bj-celebrate-txt">Blackjack!</div>
-          ${isBJ(S.bjPlayer)?`<div style="font-size:.72rem;color:var(--cream);text-transform:uppercase;letter-spacing:.22em;margin-top:6px">Pays 3 · 2</div>`:''}
+          ${isBJ(S.bjPlayer)?`<div style="font-size:1rem;color:var(--cream);margin-top:6px">Pays 3 · 2</div>`:''}
         </div>`
       :`<div id="${DOM.bjPlayerVal}" class="hand-val ${bust?'bust':done21?'bj':''}">${bust?pvStr+' BUST':done21?'21!':pvStr}</div>`}
   </div>
@@ -750,7 +750,7 @@ function screenBJ(){
       <div class="divider"></div>
       <div class="bj-sr-hands" style="display:flex;flex-wrap:${S.bjSplitHands.length===4?'wrap':'nowrap'};justify-content:space-evenly;gap:8px;margin-bottom:14px">
         ${S.bjSplitHands.map((hand,i)=>{const r=S.bjSplitResults[i];const hv=hVal(hand);return`<div style="text-align:center;${S.bjSplitHands.length===4?'flex:0 0 calc(50% - 8px);min-width:0':'flex:1'}">
-          <div class="sec" style="font-size:.85rem">Hand ${i+1}: <span style="color:${colFelt(r.delta)}">${RES_LBL2[r.result]||r.result}</span></div>
+          <div class="sec" style="font-size:1rem">Hand ${i+1}: <span style="color:${colFelt(r.delta)}">${RES_LBL2[r.result]||r.result}</span></div>
           <div style="font-size:1rem;color:${colFelt(r.delta)};margin-bottom:4px">${csign(r.delta)}</div>
           <div class="hand hand-fan" style="justify-content:center">${renderCards(hand,'sm')}</div>
           ${_handValDiv(hv,'font-size:1.4rem')}

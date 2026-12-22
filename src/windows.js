@@ -223,7 +223,7 @@ function showDonate() {
   const d = (typeof DONATE !== 'undefined' && DONATE) || { url: '', heading: '', body: '', btn: 'Donate' };
   const content = `
     <div style="text-align:center;padding:4px 4px 2px">
-      <div style="font-size:2.6rem;line-height:1;color:var(--gold)">${icon('coins', { fill: true })}</div>
+      <div style="font-size:2.6rem;line-height:1;color:#c98a00">${icon('coins', { fill: true })}</div>
       <div class="logo-sub" style="margin-top:6px">${d.heading || ''}</div>
     </div>
     <div class="divider" style="margin:14px 0"></div>

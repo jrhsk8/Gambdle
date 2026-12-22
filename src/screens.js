@@ -77,7 +77,7 @@ function screenBorrow(){
     <div class="divider" style="margin:10px 0"></div>
     <div style="font-size:1.2rem;color:var(--cream);padding:0 8px 12px;line-height:1.55">
       Borrow <b style="color:var(--gold-hi)">${amtTxt} ${chipW}</b>${minNote} to keep playing.<br>
-      <span style="font-size:1rem;opacity:0.7">Deducted from tomorrow's starting stack.</span>
+      <span style="font-size:1.1rem;opacity:0.85">Deducted from tomorrow's starting stack.</span>
     </div>
     <button class="btn-gold btn-lg" onclick="borrowChips()">${icon('coins',{fill:true})} Borrow ${fmt(amt)} chips</button>
     <button class="ch-clear" style="margin-top:12px;" onclick="declineBorrow()">✕ Accept defeat → Results</button>
@@ -114,7 +114,7 @@ function screenChoice(){
   if(!choices) return screenIntro();
   const cards = choices.map(c=>`
     <button class="pc-option" onclick="pickModifier('${c.key}')">
-      <span class="pc-icon">${_PC_ICON[c.type]||icon('sparkle')}</span>
+      <span class="pc-icon">${_PC_ICON[c.type]||icon('star')}</span>
       <span class="pc-text">
         <span class="pc-title">${c.title}</span>
         <span class="pc-desc">${c.desc}</span>
@@ -122,7 +122,7 @@ function screenChoice(){
     </button>`).join('');
   return `${hdr("Player's Choice")}
   <div class="panel pc-panel" style="text-align:center">
-    <div class="pc-head">PLAYER'S CHOICE</div>
+    <div class="pc-head">Player's Choice</div>
     <div class="pc-sub">The casino is feeling generous. Today only, pick your own daily mod.</div>
     <div class="pc-grid">${cards}</div>
   </div>`;
@@ -149,7 +149,7 @@ function screenResults(){
   const shareText=buildShareText();
 
   const chartHtml = `
-    <div id="dist-title" class="sec" style="margin-top:6px;margin-bottom:4px">Score Distribution</div>
+    <div id="dist-title" class="sec" style="margin-top:6px;margin-bottom:4px">Players by Final Score</div>
     <div id="dist-chart" class="dist-wrap"><div style="color:var(--cream);font-size:0.9rem;padding:12px 0;text-align:center">Loading…</div></div>`;
 
   const high = parseInt(_ls.getItem('gambdle_highscore') || '0');
@@ -162,9 +162,9 @@ function screenResults(){
   return `${hdr('Daily Results')}
   <div class="panel results-panel" style="text-align:center">
     <div class="results-hero">
-      <div class="results-tier" style="color:var(--cream);text-transform:uppercase;letter-spacing:0.16em;margin-bottom:2px">${tier}</div>
-      <div class="big-chips" style="font-family:var(--btn-f);font-size:5rem;line-height:1;letter-spacing:.04em;color:var(--gold-hi);text-shadow:2px 2px 0 rgba(0,0,0,0.45)">${fmt(S.chips)}</div>
-      ${chipScale()>1?`<div class="big-chips-note" style="font-size:.8rem;color:var(--cream);opacity:.7;text-transform:uppercase;letter-spacing:.14em;margin-top:2px">${(S.chips/chipScale()).toLocaleString(undefined,{maximumFractionDigits:2})} chips × ${chipScale()}</div>`:''}
+      <div class="results-tier" style="color:var(--cream);margin-bottom:2px">${tier}</div>
+      <div class="big-chips" style="font-family:var(--px-f);font-size:5rem;line-height:1;color:var(--gold-hi);text-shadow:2px 2px 0 rgba(0,0,0,0.45)">${fmt(S.chips)}</div>
+      ${chipScale()>1?`<div class="big-chips-note" style="font-size:.8rem;color:var(--cream);margin-top:2px">${(S.chips/chipScale()).toLocaleString(undefined,{maximumFractionDigits:2})} chips × ${chipScale()}</div>`:''}
       ${streakHtml}
     </div>
     <div class="game-manifest" style="text-align:left;margin-bottom:6px">
@@ -263,9 +263,8 @@ const _lbMetric = resultsMetric({
     }
     _lbTopPct = row.top_pct;
     _refreshShareBox(); // now that the percentile is known, fold "Finished Top X%" into the share text
-    const iv = row.top_pct > 50
-      ? `Bottom ${100 - row.top_pct}% &nbsp;·&nbsp; ${row.total.toLocaleString()} players`
-      : `Top ${row.top_pct}% &nbsp;·&nbsp; ${row.total.toLocaleString()} players`;
+    const rank = row.rank || Math.ceil(row.top_pct / 100 * row.total);
+    const iv = `#${rank.toLocaleString()} of ${row.total.toLocaleString()}${row.top_pct > 50 ? '' : ` &nbsp;·&nbsp; Top ${row.top_pct}%`}`;
     if (lr) lr.innerHTML = `<span class="ik">${lbl}</span><span class="iv" style="color:var(--ink)">${iv}</span>`;
   },
 });
@@ -334,51 +333,19 @@ const _distMetric = resultsMetric({
   },
 });
 
-// Draws the score chart: seven bars, their counts and labels, and the "You" line.
+// Draws the score chart: one bar per score range with the number of players on top. The player's own
+// bar is highlighted and marked "You".
 function _renderScoreDist(el, counts) {
   const sorted = [...counts].sort((a, b) => b - a);
-  // If the tallest bar is more than 3 times the next one, use square roots so the others don't look
-  // flat.
-  const useLog = sorted[0] > 0 && sorted[1] > 0 && sorted[0] / sorted[1] > 3;
-  const scaled = counts.map(c => useLog ? Math.sqrt(c) : c);
-  const maxScaled = Math.max(...scaled, 1);
-  const playerBucket = S.chips <= 249 ? 0 : S.chips <= 499 ? 1 : S.chips <= 999 ? 2 : S.chips <= 1999 ? 3 : S.chips <= 2999 ? 4 : S.chips <= 3999 ? 5 : 6;
-  const labels = ['0', '250', '500', '1k', '2k', '3k', '4k'];
-  const bucketBounds = [[0,249],[250,499],[500,999],[1000,1999],[2000,2999],[3000,3999],[4000,10000]];
-  const [bLo, bHi] = bucketBounds[playerBucket];
-  const posWithin = Math.min(Math.max((S.chips - bLo) / (bHi - bLo), 0), 1);
-  const youPct = (playerBucket + posWithin) / 7 * 100;
-  // Which side of the line the "You" label goes on. Normally it stays inside the chart, but between
-  // two bars it goes over the shorter one so it doesn't cover a count.
-  let youLblStyle = youPct > 50 ? 'right:4px' : 'left:4px';
-  if (playerBucket >= 1 && playerBucket <= 5) {
-    const leftCnt = counts[playerBucket - 1], rightCnt = counts[playerBucket + 1];
-    if (leftCnt !== rightCnt) youLblStyle = leftCnt > rightCnt ? 'left:4px' : 'right:4px';
-  }
-  const tallestBucket = counts.indexOf(Math.max(...counts));
-  const inTallest = playerBucket === tallestBucket;
-
-  const cols = counts.map((cnt, i) => {
-    const h = cnt > 0 ? Math.max((scaled[i] / maxScaled) * 100, 5) : 0;
-    const nearCenter = i === playerBucket && posWithin > 0.25 && posWithin < 0.75;
-    const nudge = nearCenter
-      ? (posWithin < 0.5 ? posWithin * 100 + 20 : posWithin * 100 - 20)
-      : 50;
-    const cntStyle = i === playerBucket ? `left:${Math.min(Math.max(nudge, 10), 90)}%;transform:translateX(-50%)` : '';
-    const lblOffsets = [-3, -12, -9, -9, -9, -9, -9];
-    const lblStyle = ` style="left:${lblOffsets[i]}px;transform:none"`;
-    const endLbl = i === 6 ? '<span class="dist-lbl" style="right:-6px;left:auto;transform:none">5k+</span>' : '';
-    return `<div class="dist-bar${i === playerBucket ? ' you' : ''}" style="height:${h}%">
-      <span class="dist-count"${cntStyle ? ` style="${cntStyle}"` : ''}>${cnt}</span>
-      <span class="dist-lbl"${lblStyle}>${labels[i]}</span>
-      ${endLbl}
-    </div>`;
-  }).join('');
-
-  el.innerHTML = `<div class="dist-bars">
-    ${cols}
-    <div class="dist-you-line" style="left:${youPct.toFixed(1)}%;${inTallest ? 'top:-28px' : ''}">
-      <span class="dist-you-lbl" style="${youLblStyle}${inTallest ? ';top:0' : ''}">You (${fmt(S.chips)})</span>
-    </div>
-  </div>`;
+  // If the tallest bar is more than 3 times the next one, use square roots so the others don't look flat.
+  const useRoot = sorted[0] > 0 && sorted[1] > 0 && sorted[0] / sorted[1] > 3;
+  const scaled = counts.map(c => useRoot ? Math.sqrt(c) : c);
+  const max = Math.max(...scaled, 1);
+  const starts = [0, 250, 500, 1000, 2000, 3000, 4000]; // same ranges as get_score_distribution
+  const labels = ['0-249', '250+', '500+', '1k+', '2k+', '3k+', '4k+'];
+  const mine = starts.reduce((at, lo, i) => S.chips >= lo ? i : at, 0);
+  el.innerHTML = `<div class="dist-bars">${counts.map((n, i) => `
+    <div class="dist-bar${i === mine ? ' you' : ''}" style="height:${n > 0 ? Math.max(scaled[i] / max * 100, 5) : 0}%">
+      ${i === mine ? '<span class="dist-you-lbl">You</span>' : ''}<span class="dist-count">${n}</span><span class="dist-lbl">${labels[i]}</span>
+    </div>`).join('')}</div>`;
 }

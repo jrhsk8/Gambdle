@@ -366,7 +366,7 @@ describe('render — roulette bet phase', () => {
   it('normal: board and spin button present', () => {
     withRender({ screen:'roulette', rPhase:'bet', chips:500, rBet:0, rBets:[], rPick:null }, html => {
       assert(html.includes('rboard'),     'roulette board present');
-      assert(html.includes('Final Spin'), 'spin button present');
+      assert(html.includes('to spin') || html.includes('Spin the Wheel') || html.includes('Spin without'), 'spin button present');
     });
   });
 
@@ -557,7 +557,7 @@ describe('render — The Ladder screens', () => {
     withRender({ screen:'ladder', ladPhase:'done', ladBet:250, ladFree:true,
                  ladIdx:4, ladRung:3, ladResult:{delta:0,rung:3,result:'crash',free:true},
                  forcedMod:{ ladder_free:250, title:'The Ladder', desc:'x' } }, html => {
-      assert(html.includes('CRASHED'), 'crash headline present');
+      assert(html.includes('Crashed'), 'crash headline present');
     });
   });
 });

@@ -164,7 +164,7 @@ function screenLadder(){
 // One row per phase (bet, climb, done), with a function for each part of the screen.
 const _LAD_PHASE = {
   bet: {
-    head: () => `<span class="lad-hl">THE LADDER</span>`,
+    head: () => `<span class="lad-hl">The Ladder</span>`,
     strip: () => _ladStripCells(null),
     readout: (mode) => {
       const box = _ladBox;
@@ -185,7 +185,7 @@ const _LAD_PHASE = {
     },
   },
   climb: {
-    head: () => `<span class="lad-hl">THE LADDER</span>`,
+    head: () => `<span class="lad-hl">The Ladder</span>`,
     strip: () => _ladStripCells(null),
     readout: () => {
       const next = ladPotAt(S.ladBet, S.ladRung + 1);
@@ -203,9 +203,9 @@ const _LAD_PHASE = {
     },
   },
   done: {
-    head: () => ({ crash: `<span class="lad-hl lad-hl-bad">${icon('x-circle',{fill:true})} CRASHED!</span>`,
-                    cash:  `<span class="lad-hl lad-hl-good">${icon('coins',{fill:true})} CASHED OUT!</span>`,
-                    top:   `<span class="lad-hl lad-hl-good">${icon('crown',{fill:true})} TOP OF THE LADDER!</span>` }[S.ladResult.result]),
+    head: () => ({ crash: `<span class="lad-hl lad-hl-bad">${icon('x-circle',{fill:true})} Crashed!</span>`,
+                    cash:  `<span class="lad-hl lad-hl-good">${icon('coins',{fill:true})} Cashed out!</span>`,
+                    top:   `<span class="lad-hl lad-hl-good">${icon('crown',{fill:true})} Top of the ladder!</span>` }[S.ladResult.result]),
     strip: () => _ladStripCells(S.ladResult.result === 'crash'),
     readout: () => {
       const r = S.ladResult, box = _ladBox;

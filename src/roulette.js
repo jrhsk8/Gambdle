@@ -348,7 +348,7 @@ function rResultNumsHTML(){
   return `<div class="r-res-nums" style="display:flex;justify-content:center;gap:10px;margin-bottom:4px">
       ${nums.map(n=>`<div class="r-res-num ${rCls(n)}">${n}</div>`).join('')}
     </div>
-    <div style="font-size:.88rem;color:var(--cream);margin-bottom:6px">${nums.map(rName).join(' & ')}</div>`;
+    <div style="font-size:1.2rem;color:var(--cream);margin-bottom:6px">${nums.map(rName).join(' & ')}</div>`;
 }
 
 GAMES.roulette.screen = screenRoulette; // connect to the shared code (see GAMES in core.js)
@@ -358,6 +358,7 @@ GAMES.roulette.screen = screenRoulette; // connect to the shared code (see GAMES
 GAMES.roulette.patchBet = function(bet){
   const sb=document.getElementById(DOM.rouletteSelBox);
   if(sb) sb.innerHTML=rSelBox(S.rPick, bet);
+  _rSyncButtons();
 };
 // The page was refreshed during a spin, so start the wheel again. If the result hadn't arrived yet,
 // ask for it again. An answer we already have is reused.
@@ -401,10 +402,10 @@ function screenRouletteRespin(){
     <div class="divider"></div>
     <div class="vband">${betRows}</div>
     <div class="divider"></div>
-    <div style="font-size:.9rem;color:var(--cream);margin-bottom:10px">Keep this result, or use your one re-spin?</div>
+    <div style="font-size:1.2rem;color:var(--cream);margin-bottom:10px">Keep this result, or use your one re-spin?</div>
     <div style="display:flex;gap:10px">
       <button class="act-btn" style="flex:1" onclick="rKeepSpin()">Keep Result</button>
-      <button class="btn-gold" style="flex:2" onclick="rDoRespin()">Re-spin ${icon('target')}</button>
+      <button class="btn-gold" style="flex:2" onclick="rDoRespin()">Re-spin <span class="btn-icon-gap">${icon('target')}</span></button>
     </div>
   </div>`;
 }
@@ -421,6 +422,27 @@ function screenRouletteSpinning(){
     </div>
     <div class="r-bets-zone">${rBetsZone(S.rBets,maxBets,true)}</div>
   </div>`;
+}
+
+// True when a tile and chips are picked but Place Bet hasn't been pressed. Spinning now would leave
+// that bet out, so the spin button says so and Place Bet becomes the main button.
+function _rPendingBet(){
+  return S.rPick!==null&&S.rBet>0&&(S.rBets.length<rMaxBets()||S.rBets.some(b=>b.pick===S.rPick));
+}
+// Says what's missing when the button can't be pressed yet.
+function _rPlaceLabel(){
+  if(S.rPick===null) return S.rBets.length>=rMaxBets()?'Bets full':'Pick a tile';
+  if(!S.rBet) return 'Add chips';
+  return _rPendingBet()?'Place Bet':'Bets full';
+}
+function _rSpinLabel(){
+  if(!S.rBets.length) return 'Place a bet to spin';
+  return _rPendingBet()?`Spin without ${rBetLabel(S.rPick)}`:`Spin the Wheel ${icon('target',{cls:'btn-icon-gap'})}`;
+}
+function _rSyncButtons(){
+  const place=document.getElementById(DOM.placeBetBtn), spin=document.getElementById(DOM.dealBtn);
+  if(place) place.textContent=_rPlaceLabel();
+  if(spin){ spin.innerHTML=_rSpinLabel(); spin.classList.toggle('btn-quiet',_rPendingBet()); }
 }
 
 function screenRouletteBet(){
@@ -460,8 +482,8 @@ function screenRouletteBet(){
       <div id="${DOM.rouletteSelBox}" class="r-sel-box">${rSelBox(S.rPick,S.rBet)}</div>
       <div id="${DOM.rouletteBetsZone}" class="r-bets-zone">${rBetsZone(S.rBets,maxBets)}</div>
     </div>
-    ${chipSel(maxBet(),S.rBet,null,`<button id="${DOM.placeBetBtn}" class="btn-gold" onclick="rAddBet()" ${!canAdd?'disabled':''}>Place Bet (${S.rBets.length}/${maxBets})</button>`)}
-    <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="rSpin()" ${!canSpin?'disabled':''}>Final Spin ${icon('target',{cls:'btn-icon-gap'})}</button>
+    ${chipSel(maxBet(),S.rBet,null,`<button id="${DOM.placeBetBtn}" class="btn-gold" onclick="rAddBet()" ${!canAdd?'disabled':''}>${_rPlaceLabel()}</button>`)}
+    <button id="${DOM.dealBtn}" class="btn-gold${_rPendingBet()?' btn-quiet':''}" style="margin-top:6px" onclick="rSpin()" ${!canSpin?'disabled':''}>${_rSpinLabel()}</button>
   </div>`;
 }
 
@@ -486,7 +508,7 @@ function screenRouletteResult(){
   const bets=(res.bets||[{pick:S.rPick,won:res.won,delta:res.delta,pay:R_BETS[S.rPick]?.pay}]).map(_betDisplay);
   const betRows=bets.map((b,i)=>`${i>0?'<div class="gm-sep" style="opacity:0.35"></div>':''}
     <div style="display:flex;justify-content:space-between;align-items:baseline;padding:7px 12px">
-      <span style="font-size:1rem"><b>${b.label}</b> · Pays ${b.pay}:1</span>
+      <span style="font-size:1.25rem"><b>${b.label}</b> · Pays ${b.pay}:1</span>
       <span style="font-family:var(--btn-f);font-size:1.35rem;color:${b.color}">${b.signedDelta}</span>
     </div>`).join('');
   return `${hdr('Roulette · Result')}
@@ -550,21 +572,21 @@ function rBetCls(pick){
 }
 // The box showing the selected tile and what it would win with the current bet.
 function rSelBox(pick,curBet){
-  if(pick==null)return`<div class="rsb-prompt">Select a tile to bet on</div>`;
+  if(pick==null)return`<div class="rsb-prompt">Pick a number or a group on the board</div>`;
   const d=R_BETS[pick];
   // Three fixed-width columns (CSS), so varying label/payout length never shifts the other sections.
   return`<div class="rsb-box"><span class="rsb-on">Bet on <b class="${rBetCls(pick)}">${rBetLabel(pick)}</b></span><span class="rsb-pays">Pays ${d.pay}:1</span><span class="rsb-win">${curBet>0?'Win +'+cfmt(curBet*d.pay):''}</span></div>`;
 }
-// The BETS-TRACKER box (below): "Your Bets n/max" + a 2-column grid of maxBets slots. Each placed bet
-// shows its potential winnings (bet × pay); unused slots stay faint, so the box is always full.
+// The list of placed bets, in words: "50 on Red  wins 50". Below it, how many more can be placed.
 function rBetsZone(bets,maxBets,readOnly){
-  let cells='';
-  for(let i=0;i<maxBets;i++){
-    const b=bets[i];
-    if(b){const d=R_BETS[b.pick];cells+=`<div class="rbz-item"><span class="rbz-lbl ${rBetCls(b.pick)}">${rBetLabel(b.pick)}</span><span class="rbz-win"><span class="rbz-bet">${cfmt(b.bet)}</span> → <b class="rbz-won">+${cfmt(b.bet*d.pay)}</b>${readOnly?'':`<button onclick="rRemoveBet(${i})">×</button>`}</span></div>`;}
-    else cells+=`<div class="rbz-item rbz-open"><span>Open slot</span><span>· · ·</span></div>`;
-  }
-  return`<div class="rbz-title">Your Bets ${bets.length}/${maxBets}</div><div class="rbz-grid">${cells}</div>`;
+  const left=maxBets-bets.length;
+  const amt=n=>n<10000?cfmt(n):cfmtK(n); // short form only when it wouldn't fit on a phone
+  const rows=bets.map((b,i)=>`<div class="rbz-item"><span class="rbz-lbl">${amt(b.bet)} on <b class="${rBetCls(b.pick)}">${rBetLabel(b.pick)}</b></span><span class="rbz-win">wins <b class="rbz-won">${amt(b.bet*R_BETS[b.pick].pay)}</b>${readOnly?'':`<button onclick="rRemoveBet(${i})" title="Take this bet back">×</button>`}</span></div>`).join('');
+  const title=maxBets===1?'Your Bet':`Your Bets ${bets.length}/${maxBets}`;
+  const staked=bets.reduce((t,b)=>t+b.bet,0);
+  const note=readOnly?'':!bets.length?(maxBets===1?'You get one bet today.':`Bet on up to ${maxBets} tiles, then spin once.`)
+    :left>0?`You can place ${left} more.`:'All bets placed. Ready to spin.';
+  return`<div class="rbz-title">${title}${bets.length?`<span class="rbz-staked">${cfmt(staked)} chips bet</span>`:''}</div>${rows?`<div class="rbz-grid">${rows}</div>`:''}${note?`<div class="rbz-note">${note}</div>`:''}`;
 }
 // Board bet-count cap; a mod can raise it, default 6.
 function rMaxBets(){ return getMod('r_max_bets')||6; }
@@ -604,8 +626,9 @@ function rAddBet(){
 
     betsZone.innerHTML=rBetsZone(S.rBets,maxBets);
     selBox.innerHTML=rSelBox(S.rPick,S.rBet);
-    placeBetBtn.textContent=`Place Bet (${S.rBets.length}/${maxBets})`;placeBetBtn.disabled=true;
+    placeBetBtn.disabled=true;
     dealBtn.disabled=false;
+    _rSyncButtons();
   });
 
   updateChipDisplay();

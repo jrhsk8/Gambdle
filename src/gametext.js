@@ -72,9 +72,11 @@ const TUTORIAL_OFF_NOTE =
 // New players don't see the current note, only later ones.
 const WHATS_NEW = {
   enabled: true,
-  id: 'v1.79',
-  title: "Donate to Gambdle!",
-  body: "By player request, a donate button has been added to the menu bar. Thanks for playing!",
+  id: 'v1.101',
+  title: "Gambdle has a new look!",
+  body: `Prefer the old one? Switch any time in <b>File → Preferences → Style</b>.
+    <div class="xpb-links"><a onclick="useClassicStyle()">Switch to Classic</a><a onclick="dismissPopup();showFeedbackDialog()">Send feedback</a></div>
+    We're still tweaking it, so tell us what you think.`,
 };
 
 // ─── ABOUT GAMBDLE ──────────────────────────────────────────────────────────
@@ -109,7 +111,7 @@ const INFO_SECTIONS = {
     title: 'How to Play',
     body: `<div><b>♠ Gambdle</b> is a daily casino game. Everyone gets the exact same shuffles. You start with <b>1,000 chips</b>, play two card games, then finish with one random, unseeded spin of the roulette wheel. Your final chip count is your score.</div>
       <div>A new game drops every day at midnight <b>Arizona time</b> (MST, no daylight saving). Compare your score on the leaderboard.</div>
-      <div><b>${icon('sparkle')} Daily Modifier:</b> Every day has a special rule that changes the game for everyone, like boosted payouts or extra betting options. Look for the gold banner at the top of each game screen.</div>`
+      <div><b>${icon('star')} Daily Modifier:</b> Every day has a special rule that changes the game for everyone, like boosted payouts or extra betting options. Look for the yellow bar at the top of each game screen.</div>`
   },
   bj: {
     title: `${icon('cards')} Blackjack`,
@@ -189,6 +191,18 @@ const STATUS_HINT = {
   results:  '<span class="sb-prefix">Game complete · </span>New game at midnight<span class="sb-suffix"> Arizona time</span>',
   devstats: 'Dev mode · Player statistics.',
   retention: 'Dev mode · Retention & drop-off.',
+};
+
+// More exact hints for parts of a game, as 'screen.phase'. Used before the list above.
+const STATUS_PHASE_HINT = {
+  'bj.bet':            'Blackjack · Place your bet.',
+  'bj.result':         'Blackjack · Hand finished.',
+  'uth.bet':           "Hold'em · Place your bet.",
+  'uth.reveal':        "Hold'em · Dealer reveals.",
+  'uth.result':        "Hold'em · Hand finished.",
+  'roulette.spinning': 'Roulette · No more bets.',
+  'roulette.respin':   'Roulette · Keep it or spin again.',
+  'roulette.result':   'Roulette · Round finished.',
 };
 
 // ─── SHARE TEXT ─────────────────────────────────────────────────────────────

@@ -17,11 +17,12 @@ function statusBar(){
   const tm = `${hh}:${String(m).padStart(2,'0')} ${ampm}`;
   const _isFuture = _backlogSeed && _backlogSeed > getDailySeed();
   const _modeLabel = _backlogSeed ? (_isFuture ? 'Preview' : 'Archive') : 'Gambdle';
-  let hint = STATUS_HINT[S.screen] || 'Ready.';
+  const _g = GAMES[S.screen];
+  let hint = (_g && STATUS_PHASE_HINT[`${S.screen}.${S[_g.phaseKey]}`]) || STATUS_HINT[S.screen] || 'Ready.';
   if (_backlogSeed && S.screen === 'results') hint = `<span class="sb-prefix">${_modeLabel} · </span>Day #${S.day} complete`;
   return `<div class="status-bar">
     <span>${DEV_OVERRIDE ? `${GAME_VERSION} · ` : ''}${hint}</span>
-    <span><span id="sb-mute-icon" onclick="togglePref('mute');event.stopPropagation()" style="cursor:pointer;font-size:0.85em" title="${getPref('mute')?'Unmute':'Mute'}">${getPref('mute')?'🔇':'🔊'}</span>${_modeLabel} #${S.day}  ·  ${tm}</span>
+    <span><span id="sb-mute-icon" onclick="togglePref('mute');event.stopPropagation()" style="cursor:pointer;font-size:1.1em" title="${getPref('mute')?'Unmute':'Mute'}">${icon(getPref('mute')?'speaker-simple-x':'speaker-simple-high')}</span>${_modeLabel} #${S.day}  ·  ${tm}</span>
   </div>`;
 }
 
@@ -174,7 +175,7 @@ function _resultPanel(dotsHTML, delta, headlineHTML, detailHTML, btnAction, btnT
       <div class="result-sub" style="color:${colFelt(delta)}">${csign(delta)} chips</div>
     </div>
     ${detailHTML}
-    ${gameControls(betInlay('Total', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
+    ${gameControls(betInlay('Your chips', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
   </div>`;
 }
 

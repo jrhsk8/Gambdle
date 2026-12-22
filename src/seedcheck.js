@@ -331,7 +331,7 @@ function screenSeedCheck(){
     <div style="overflow-x:hidden;overflow-y:auto;max-height:48vh;border:1px solid var(--shadow);border-radius:4px">
       <table style="width:100%;border-collapse:collapse;font-size:0.74rem;table-layout:fixed">
         <colgroup><col style="width:28%"><col style="width:35%"><col style="width:13%"><col style="width:12%"><col style="width:12%"></colgroup>
-        <thead><tr style="position:sticky;top:0;background:var(--felt-dark)">
+        <thead><tr style="position:sticky;top:0;background:var(--felt-edge)">
           ${th('Date', '', 'date', 'left')}
           ${th('Modifier', '', 'mod', 'left')}
           ${th('UTH', 'lost', 'uth', 'center')}

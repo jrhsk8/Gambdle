@@ -34,17 +34,17 @@ function _uthPayRows(){
   // cat=9 Royal, 8 SF, 7 Quads, 6 Full, 5 Flush, 4 Straight; ext also 3 ToK, 2 TwoPair
   const rows=[['Royal Flush',9,'500x'],['Straight Flush',8,'50x'],['Four of a Kind',7,'10x'],['Full House',6,'3x'],['Flush',5,'3:2'],['Straight',4,'1x']];
   if(ext){rows.push(['Three of a Kind',3,'1:1']);rows.push(['Two Pair',2,'1:2']);}
-  rows.push(['< '+(ext?'Two Pair':'Straight'),null,'Push']);
+  rows.push(['Anything lower',null,'Bet back']);
   return rows;
 }
 // Pay-table body: once a blind is staked, show the actual chip payout per hand; otherwise the ratio.
 function uthPayTableHTML(blind){
   return _uthPayRows().map(([n,cat,ratio])=>{
-    const display=(blind>0&&cat!==null)?cfmtK(uthBlindDelta(cat,blind)):ratio;
+    const display=(blind>0&&cat!==null)?'+'+cfmtK(uthBlindDelta(cat,blind)):ratio;
     return `<span class="pname">${n}</span><span class="ppay">${display}</span>`;
   }).join('');
 }
-function uthPayTableHead(blind){ return `Blind Pay Table${blind>0?` · ${cfmtK(blind)} chips`:''}`; }
+function uthPayTableHead(blind){ return blind>0?`If you win, your ${cfmtK(blind)} Blind pays:`:'If you win, your Blind pays:'; }
 
 // ─── UTH STATE ───────────────────────────────────────────────────────────
 const UTH_CARD_START_MS    = 300;  // delay before first community card animates in
@@ -69,7 +69,7 @@ GAMES.uth.patchBet = function(bet){
   if(!us) return;
   // Matches the render's split: ante rounds up, blind rounds down (see _uthAntePortion/_uthBlindPortion).
   const ante=Math.ceil(bet/2), blind=Math.floor(bet/2);
-  us.innerHTML = `Ante <b style="color:var(--gold)">${cfmtK(ante)}</b> + Blind <b style="color:var(--gold)">${cfmtK(blind)}</b> = <b style="color:var(--ink)">${cfmtK(bet)}</b> chips total`;
+  us.innerHTML = `Ante <b>${cfmtK(ante)}</b> + Blind <b>${cfmtK(blind)}</b> = <b style="color:var(--ink)">${cfmtK(bet)}</b><i class="btn-detail" style="font-style:normal"> chips total</i>`;
   const pt=document.getElementById(DOM.uthPtable);
   if(pt) pt.innerHTML = uthPayTableHTML(blind);
   const pth=document.getElementById(DOM.uthPtHead);
@@ -166,7 +166,7 @@ function _uthPrivateShown(){ return S.uthRevealComm>=5; }
 function _uthPlayerPool(){ return [...S.uthHole, ...S.uthComm, ...(S.uthPrivate?[S.uthPrivate]:[])]; }
 // Sixth Sense: the player's private card sits at the end of the community row with a gold glow and
 // a YOU tag. It stays face down until the turn.
-const _UTH_PRIV_GLOW='box-shadow:0 0 0 2px var(--gold-hi),0 0 12px 3px rgba(196,147,58,.5);border-radius:8px';
+const _UTH_PRIV_GLOW='box-shadow:0 0 0 3px var(--gold-hi)';
 function _uthPrivCardHTML(anim){
   return _uthPrivateShown()?cardHTML(S.uthPrivate,'sm',_UTH_PRIV_GLOW,anim?0.05:0,!!anim):cardHTML('back','sm',_UTH_PRIV_GLOW,0,false);
 }
@@ -182,7 +182,7 @@ function _uthDealTurn(){
 function timeTravelBtnHTML(){
   if(!getMod('uth_time_travel')||S.timeTravelUsed) return '';
   if(S.uthPhase!=='flop'&&S.uthPhase!=='turn') return '';
-  return `<div id="${DOM.ttBtnWrap}"><button class="btn-timetravel-glow" onclick="doTimeTravel()" style="background:rgba(43,127,255,.12);border:1.5px solid rgba(90,160,255,.55);color:#9cc4ff;padding:11px 20px;border-radius:8px;font-size:1.25rem;font-weight:700;letter-spacing:.06em;cursor:pointer;touch-action:manipulation;line-height:1.15;white-space:nowrap">⏳ Re-deal<span style="display:block;font-size:.78rem;font-weight:400;opacity:.7;letter-spacing:.04em">1 left today</span></button></div>`;
+  return `<div id="${DOM.ttBtnWrap}"><button class="btn-timetravel-glow" onclick="doTimeTravel()" style="background:var(--btn-face);border:1px solid var(--btn-line);color:var(--ink);padding:8px 16px;border-radius:3px;font-size:1.25rem;font-weight:700;cursor:pointer;touch-action:manipulation;line-height:1.15;white-space:nowrap">⏳ Re-deal<span style="display:block;font-size:1rem;font-weight:400">1 left today</span></button></div>`;
 }
 
 // Re-deal the just-revealed street once per day. Replacement cards come from the unused tail of
@@ -214,7 +214,7 @@ function _uthBlindPortion(){ return Math.floor(S.uthAnte/2); }
 
 // The bets on one line, e.g. "Ante 125 · Blind 125 · Raise 250". Big numbers are shortened to fit.
 function uthBetSummary(){
-  const part=(lbl,v)=>`${lbl} <b style="color:var(--gold)">${cfmtK(v)}</b>`;
+  const part=(lbl,v)=>`${lbl} <b>${cfmtK(v)}</b>`;
   let s=`${part('Ante',_uthAntePortion())} · ${part('Blind',_uthBlindPortion())}`;
   if(S.uthRaise>0) s+=` · ${part('Raise',S.uthRaise)}`;
   return s;
@@ -460,13 +460,16 @@ function _uthActionsHTML(){
   const tailBtn=node.checkable
     ?`<button class="act-btn" onclick="uthCheck()">Check</button>`
     :node.showsFold
-      ?`<button class="act-btn" style="color:var(--lose);border-color:rgba(196,48,48,.4)" onclick="uthFold()">Fold</button>`
+      ?`<button class="act-btn" style="color:var(--lose)" onclick="uthFold()">Fold</button>`
       :'';
   return `<div id="uth-action-btns" class="act-btns">
           ${raiseBtns}
           ${tailBtn}
         </div>`;
 }
+
+// Explains a +0 on a winning hand. Left out on phones, where the bets share one line.
+const _why = (show, text) => show ? `<i class="btn-detail" style="font-style:normal;opacity:.75"> (${text})</i>` : '';
 
 function screenUTH(){
   const ph=S.uthPhase;
@@ -488,7 +491,7 @@ function screenUTH(){
           </div>`;
     // The Ante+Blind+total summary lives inside the bet box (replacing the plain "Bet" readout);
     // keep id="uth-summary" so patchBetUI can live-update it and the bet-screen CSS hook still matches.
-    const betSummary=`<div id="${DOM.uthSummary}" class="uth-bet-sum">Ante <b style="color:var(--gold)">${cfmtK(_uthAntePortion())}</b> + Blind <b style="color:var(--gold)">${cfmtK(_uthBlindPortion())}</b> = <b style="color:var(--ink)">${cfmtK(S.uthAnte)}</b> chips</div>`;
+    const betSummary=`<div id="${DOM.uthSummary}" class="uth-bet-sum">Ante <b>${cfmtK(_uthAntePortion())}</b> + Blind <b>${cfmtK(_uthBlindPortion())}</b> = <b style="color:var(--ink)">${cfmtK(S.uthAnte)}</b><i class="btn-detail" style="font-style:normal"> chips</i></div>`;
     return `${hdr("Ultimate Texas Hold'em · Hand "+(S.uthHand+1)+' of 3')}
     <div class="panel">
       <div id="${DOM.uthDotsContainer}">${gameDots(S.uthHistory,S.uthHand,S.uthPhase)}</div>
@@ -529,7 +532,7 @@ function screenUTH(){
     <div class="dealer-hand-row">
       <div id="${DOM.uthDealerHand}" class="hand">${reveal
         ?renderCards(S.uthDealer,'md',0,0.9,0.1)
-        :[0,1].map((_,i)=>i===0&&peekRevealed()?cardHTML(S.uthDealer[0],'md','box-shadow:0 0 18px 5px rgba(196,147,58,.65);border-radius:8px',0,false):cardHTML('back','md')).join('')}</div>
+        :[0,1].map((_,i)=>i===0&&peekRevealed()?cardHTML(S.uthDealer[0],'md','box-shadow:0 0 0 3px var(--gold-hi)',0,false):cardHTML('back','md')).join('')}</div>
       ${reveal?'':peekBtnHTML()}${reveal?'':timeTravelBtnHTML()}
     </div>
   </div>`;
@@ -614,7 +617,7 @@ function screenUTH(){
           <div class="uth-hand-name" style="font-size:1.3rem;color:var(--cream);margin-top:3px">${CAT_NAMES[playerBest.cat]}${foldPbDetail}</div>
         </div>
       </div>
-      ${gameControls(betInlay('Total', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
+      ${gameControls(betInlay('Your chips', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
     </div>`;
   }
 
@@ -622,7 +625,7 @@ function screenUTH(){
   const resLabel=hist.result==='win'?'You Win!':hist.result==='push'?'Push':'You Lose!';
   const _ck=c=>c.r+c.s;
   const hlKeys=hist.result==='win'?new Set(pb?.cards.map(_ck)):hist.result==='lose'?new Set(db2?.cards.map(_ck)):new Set();
-  const hlStyle=hist.result==='win'?'box-shadow:0 0 0 2px var(--gold),0 0 14px 4px rgba(196,147,58,0.55)':'box-shadow:0 0 0 2px var(--lose),0 0 14px 4px rgba(196,48,48,0.5)';
+  const hlStyle=hist.result==='win'?'box-shadow:0 0 0 3px var(--gold-hi)':'box-shadow:0 0 0 3px #ff7a6b';
   const hl=c=>hlKeys.has(_ck(c))?hlStyle:'';
   const sameRank=pb&&db2&&pb.cat===db2.cat;
   const pbDetail=sameRank?' '+handDetail(pb.cards,pb.cat):'';
@@ -638,7 +641,7 @@ function screenUTH(){
     </div>
     <div class="uth-cards-col">
         <div style="text-align:center">
-          <div class="sec sec-sm">Dealer${hist.dealerQualifies?' (Qualifies)':' (No Qualify)'}</div>
+          <div class="sec sec-sm">Dealer${hist.dealerQualifies?'':' (Doesn\'t Qualify)'}</div>
           <div class="hand" style="justify-content:center">${renderCards(S.uthDealer,'md',ANIM_NONE,0,0,hl)}</div>
           <div class="uth-hand-name" style="font-size:1.3rem;color:${hist.result==='win'?'var(--gold-hi)':'var(--cream)'};margin-top:3px">${CAT_NAMES[db2.cat]}${dbDetail}</div>
         </div>
@@ -655,8 +658,8 @@ function screenUTH(){
         </div>
     </div>
     <div class="uth-bets-grid">
-      ${[['Ante',hist.anteDelta],['Blind',hist.blindDelta],...(hist.play>0?[['Raise ('+hist.playMult+'×)',hist.playDelta]]:[])].map(([lbl,d])=>`<span class="pname">${lbl}</span><span class="ppay" style="color:${colFelt(d)}">${csign(d)}</span>`).join('')}
+      ${[['Ante'+_why(hist.result==='win'&&!hist.dealerQualifies,'dealer didn\'t qualify'),hist.anteDelta],['Blind'+_why(hist.result==='win'&&hist.blindDelta===0,'needs a better hand to pay'),hist.blindDelta],...(hist.play>0?[['Raise ('+hist.playMult+'×)',hist.playDelta]]:[])].map(([lbl,d])=>`<span class="pname">${lbl}</span><span class="ppay" style="color:${colFelt(d)}">${csign(d)}</span>`).join('')}
     </div>
-    ${gameControls(betInlay('Total', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
+    ${gameControls(betInlay('Your chips', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
   </div>`;
 }
