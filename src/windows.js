@@ -1,8 +1,5 @@
-// ─── WINDOWS: the XP window chrome ─────────────────────────────────────────
-// Dragging for the main game window, the floating window manager (Help / About /
-// modifier popups / Send Feedback), and the XP notification balloon with its
-// tutorial-tip runtime. render() calls _reapplyDragPos() after each full
-// re-render so the window keeps its dragged position.
+// ─── WINDOWS ────────────────────────────────────────────────────────────────
+// The Windows XP parts: dragging the game window, the Help and About windows, and the tip balloon.
 
 // ─── DRAGGABLE WINDOW (desktop only) ─────────────────────────────────────
 
@@ -39,12 +36,10 @@ function _winMouseup() {
   document.removeEventListener('mousemove', _winMousemove);
 }
 
-// ─── Draggable dialog boxes (Help / About / modifier popups / Send Feedback) ───────────────
-// These dialogs reuse the WinXP `.title-bar`, so grabbing one drags the DIALOG itself (a transform
-// on its `.info-box`), not the main window behind it. Each window remembers its own drag offset on
-// the element (`box._winOffset`), so several desktop floats track independently. The main window is
-// locked only while a *blocking* (mobile) modal is open: desktop floats are non-blocking, so the
-// game stays draggable underneath. The ✕/□ buttons (`.tb-btn`) never start a drag.
+// ─── DRAGGABLE DIALOGS ──────────────────────────────────────────────────────
+// Dragging a dialog's title bar moves the dialog, not the game window. Each one remembers its own
+// position. On phones an open dialog blocks the game, so the game window can't be dragged then. The
+// title bar buttons never start a drag.
 let _dlgDrag = null;
 
 function _dlgMousemove(e) {
@@ -97,12 +92,10 @@ function initWindowDrag() {
 let _forceMobile = null;   // test hook: null = use the real viewport width
 const _isMobile = () => _forceMobile !== null ? _forceMobile : window.innerWidth <= 480;
 
-// ─── WINDOW MANAGER (Help / About / modifier popup / Send Feedback) ───────────────────────────────
-// On DESKTOP these are non-blocking floating windows: multiple open at once, one instance per type
-// (re-opening focuses the existing one), and the game stays clickable + draggable underneath. On
-// MOBILE (≤480px) each is a single blocking modal (dark backdrop, outside-tap closes), used because
-// floating windows don't fit a 360px screen. Both share the WinXP blue-bar
-// chrome; `key` namespaces the window id ('win-<key>'). See styles.css `.info-modal.float-win`.
+// ─── WINDOW MANAGER ─────────────────────────────────────────────────────────
+// On desktop, several dialogs can be open at once and the game stays playable behind them. Opening
+// one that's already open brings it to the front. On phones (480px and under) only one opens at a
+// time, over a dark background that closes it when tapped.
 let _winZ = 600;        // z-index high-water mark; floats sit above the game chrome (z 1–500)
 let _winCascade = 0;    // each desktop open steps the box down-and-right so windows don't stack exactly
 
@@ -136,19 +129,15 @@ function recenterWindow(btn) {
   setTimeout(() => { box.style.transition = ''; }, 220);
 }
 
-// Mobile only: an outside tap on the dark overlay closes the modal, EXCEPT the tap that brings an
-// unfocused tab back into focus (the _refocusAt / document.hasFocus guard). _downOnSelf gates on a
-// click that BOTH starts and ends on the overlay, so releasing a title-bar drag onto the overlay is
-// never treated as an outside tap. Desktop floats don't use this: they (de)activate via the
-// document-level focus handler (focusWindow / blurAllWindows, in _dragMousedown above).
+// Phones only: tapping the dark background closes the dialog. The tap must start and end on the
+// background, so finishing a drag there doesn't count. A tap that only brings the browser tab back
+// into focus doesn't count either.
 function _infoOverlayClick(el, e) {
   if (e.target !== el || !el._downOnSelf) return;
   if (document.hasFocus() && Date.now() - _refocusAt >= 300) el.remove();
 }
 
-// Core opener. `key` identifies the window type; `boxHTML` is the full .info-box element markup.
-// Desktop: floating, one per type (focuses an existing one instead of duplicating). Mobile: a single
-// blocking modal that replaces any prior dialog. Returns the overlay element.
+// Opens a dialog. `key` names the kind of window, and only one of each kind can be open.
 function _openWindow(key, boxHTML) {
   const id = 'win-' + key;
   if (_isMobile()) {
@@ -179,17 +168,13 @@ function _openWindow(key, boxHTML) {
 // they show just ×, matching the pre-floating-windows look.
 const _recenterBtnHTML = () => _isMobile() ? '' : `<span class="tb-btn" title="Center" onclick="recenterWindow(this)">□</span>`;
 
-// ─── MODAL BUILDER ────────────────────────────────────────────────────────
-// One chrome assembler for every blue-bar dialog (Help sections, About, Donate, Profile, the
-// modifier popup, Send Feedback): the title bar (icon + title + □/× buttons) and the .info-box
-// wrapper, wired through _openWindow so desktop/mobile + one-per-key behavior stays uniform. Always
-// uses `.info-box-titled` (CSS: styles.css ~1307) so the blue bar stays pinned to the rounded top
-// corners and the body beneath it owns the scrolling. Callers hand in only what varies: `key`
-// (window id + dedup), `title`, `content` (inner HTML, wrapped in the standard `.info-content`
-// padded/scrollable div, or pass raw HTML plus `bare: true` to own that div yourself with different
-// padding, as Send Feedback does), `icon` (title-bar glyph, defaults to ♠), and `boxStyle` (inline
-// style on .info-box, e.g. Send Feedback's max-width). Close always calls closeWindow(this), the
-// same × handler every dialog uses.
+// ─── DIALOG BUILDER ─────────────────────────────────────────────────────────
+// Builds every dialog: a blue title bar and a scrolling body.
+//   key       which kind of window this is
+//   title, icon   the title bar text and symbol
+//   content   the body's HTML
+//   bare      true if `content` brings its own padded wrapper
+//   boxStyle  extra CSS for the window
 function openModal({ key, title, icon = '♠', content, bare = false, boxStyle = '' }) {
   const styleAttr = boxStyle ? ` style="${boxStyle}"` : '';
   const body = bare ? content : `<div class="info-content">${content}</div>`;
@@ -231,9 +216,8 @@ function showAbout() {
   _openInfoModal('About Gambdle', content, 'about');
 }
 
-// Donate menu-bar tab. A small thank-you note plus a button that opens the developer's Ko-fi page in
-// a new tab. The raw URL is shown below the button as a fallback for anyone who can't click through.
-// All copy (heading/body/button/url) lives in DONATE (src/gametext.js).
+// The Donate window: a short thank-you and a link to Ko-fi. The address is also shown as text in
+// case the link doesn't open. The words are in DONATE (gametext.js).
 function showDonate() {
   closeDropdowns();
   const d = (typeof DONATE !== 'undefined' && DONATE) || { url: '', heading: '', body: '', btn: 'Donate' };
@@ -251,9 +235,8 @@ function showDonate() {
   _openInfoModal('Support Gambdle', content, 'donate');
 }
 
-// File → Player Profile. Lifetime stats from this device only (profileStats in core.js):
-// tier line (graded on lifetime net via NET_TIERS), stat grid, 4-week calendar, and the
-// cosmetic unlock chase. Standard cream info-window chrome, same as Help/About.
+// File → Player Profile: title, stats, 4-week calendar and unlocks. Only counts games played on
+// this device.
 function showProfile() {
   closeDropdowns();
   const p = profileStats();
@@ -325,12 +308,9 @@ function _renderBalloon(title, body, sticky = false) {
   return true;
 }
 
-// ─── TUTORIAL TIPS ───────────────────────────────────────────────────────
-// Lightweight, once-ever contextual popups for things that surprise players
-// (mostly how this Ultimate Texas Hold'em differs from regular Hold'em). Text
-// lives in src/gametext.js; triggers are wired in _runTutorial(), called from
-// render(). Skipped under automation (navigator.webdriver) so tips never appear
-// in the test/screenshot/webkit harnesses, and on archive/backlog views.
+// ─── TUTORIAL TIPS ──────────────────────────────────────────────────────────
+// Small popups that each show once, for things that surprise new players. The words are in
+// gametext.js. They never show in automated tests or on archive days.
 
 function _tipSeen(id){ try { return !!_ls.getItem('gambdle_tip_' + id + '_seen'); } catch { return false; } }
 
@@ -359,17 +339,12 @@ function _maybeTip(id){
   return true;
 }
 
-// ─── TIP ELIGIBILITY REGISTRY ─────────────────────────────────────────────
-// Declarative eligibility for each tutorial tip, in priority order (first match wins, see
-// _eligibleTips below). Each entry:
-//   screen  : required; matches S.screen.
-//   phase   : optional; matches S[GAMES[screen].phaseKey] against this string, or against any of
-//             an array of strings (OR). Omitted = any phase (the 'intro' entries don't have a
-//             phase concept at all).
-//   gate    : optional predicate for a condition beyond screen/phase, e.g. uth_turn's "only if the
-//             player hasn't already raised" (the river decision is raise-or-fold with no check).
-//   tip     : the TUTORIAL_TIPS id to show when this entry matches.
-// Text lives in gametext.js (TUTORIAL_TIPS); this registry only decides WHEN each id is eligible.
+// ─── WHEN EACH TIP SHOWS ────────────────────────────────────────────────────
+// Checked top to bottom.
+//   screen  the screen to match
+//   phase   the game phase to match, or a list of them. Leave out for any phase.
+//   gate    an extra condition, if needed
+//   tip     which tip to show (an id from TUTORIAL_TIPS)
 const TIP_ELIGIBILITY = [
   { screen: 'intro',                                            tip: 'modifier' },
   { screen: 'bj',     phase: 'bet',                             tip: 'bj_hands' },
@@ -380,9 +355,7 @@ const TIP_ELIGIBILITY = [
   { screen: 'ladder', phase: 'bet',                              tip: 'ladder' },
 ];
 
-// Pure mapping of the current screen/phase to the tip ids eligible right now, in
-// priority order (TIP_ELIGIBILITY's declaration order). Kept separate from _runTutorial so it can
-// be unit-tested without the automation/balloon side effects. Returns [] on any non-trigger state.
+// The tips that fit the current screen, most important first.
 function _eligibleTips(){
   const s = S.screen;
   const phaseKey = GAMES[s]?.phaseKey;
@@ -398,8 +371,7 @@ function _eligibleTips(){
 // localStorage key the current "what's new" note dedupes on (one per WHATS_NEW.id).
 function _whatsNewKey(){ return 'gambdle_whatsnew_' + (typeof WHATS_NEW !== 'undefined' ? WHATS_NEW.id : ''); }
 
-// Has this player finished at least one run before? Used to limit the "what's new" note to returning
-// players. A completed run leaves a highscore and/or a gambdle_history entry.
+// Has this player finished a run before? If so they have a high score or some history.
 function _isReturningPlayer(){
   try {
     if (_ls.getItem('gambdle_highscore')) return true;
@@ -407,11 +379,8 @@ function _isReturningPlayer(){
   } catch { return false; }
 }
 
-// Shows the WHATS_NEW announcement balloon once to a returning player with Tips on, then marks it
-// seen. A brand-new player is silently opted out of the *current* note (the key is marked seen
-// without showing anything) so they only ever see FUTURE announcements; their normal new-player tips
-// are untouched. Returns true if the balloon was shown. Environment guards (webdriver / backlog) and
-// the "intro screen only" gate live in _runTutorial, its only caller, mirroring _maybeTip.
+// Shows the "what's new" note once to returning players who have tips on. New players never see the
+// current note, only later ones. Returns true if it was shown.
 function _maybeWhatsNew(){
   if (typeof WHATS_NEW === 'undefined' || !WHATS_NEW.enabled) return false;
   if (getPref('tutorial_off')) return false;
@@ -426,12 +395,8 @@ function _maybeWhatsNew(){
   return true;
 }
 
-// Shows at most one eligible tip per render (a second surfaces on the next render
-// rather than stacking). Skipped under automation (navigator.webdriver) so tips
-// never appear in the test/screenshot/webkit harnesses, and on archive/backlog views.
-// On the intro screen, the "what's new" note runs first: for a returning player the new-player
-// modifier tip is already seen, so the note takes the balloon; for a new player it just silently
-// opts them out of the current note and the modifier tip shows as usual.
+// Shows at most one tip each time the screen is drawn. Never shows during automated tests or on
+// archive days. The "what's new" note goes first.
 function _runTutorial(){
   if (!_testTutorial() && (navigator.webdriver || _backlogSeed)) return;
   // A sticky balloon (What's New) closes as soon as you leave the screen it was shown on.
@@ -462,10 +427,9 @@ function devToggleTestTutorial(){
 // Timestamp (ms) of the most recent window refocus. See _popupOutsideClick.
 let _refocusAt = 0;
 
-// Closes the balloon on any click/tap that isn't inside it, EXCEPT the click that brings the
-// window back into focus after it was unfocused (that click should leave the tip up). That refocus
-// click can arrive either before focus is restored (document not yet focused) or just after the
-// focus event fires, so we guard on both: an unfocused document, or a click within 300ms of refocus.
+// Closes the balloon when the player clicks elsewhere. A click that only brings the window back
+// into focus is ignored. That click can land just before or just after the focus event, so both
+// cases are checked.
 function _popupOutsideClick(e) {
   const el = document.getElementById('xp-balloon');
   if (el && el.contains(e.target)) return;
@@ -490,10 +454,8 @@ function _updateBalloonPosition() {
   const win = document.querySelector('.window');
   if (!win) { el.style.bottom = '46px'; el.style.right = '8px'; return; }
   const rect = win.getBoundingClientRect();
-  // Anchor just above the window's bottom-right. When the window is TALLER than the viewport (short
-  // desktop height, now possible since the window grows to fit overflowing content), its bottom is
-  // off-screen and the formula floors out; keep a 16px floor so the entrance animation (translateY
-  // 10px) can't nudge the balloon off the bottom edge. Normal viewports already yield >16 here.
+  // Sits just above the window's bottom right corner. If the window is taller than the screen, it
+  // stays at least 16px from the bottom so it doesn't slide out of view.
   el.style.bottom = Math.max(16, window.innerHeight - rect.bottom + 32) + 'px';
   el.style.right  = Math.max(4,  window.innerWidth  - rect.right  + 8)  + 'px';
 }

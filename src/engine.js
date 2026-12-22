@@ -1,30 +1,18 @@
-// ─── REPLAY ENGINE (pure, dual-mode) ──────────────────────────────────────────
-// The one place that answers "what should this Run score?". It rebuilds the daily Deal from the
-// seed, replays the recorded Transcript through the v1.43 pure resolvers (resolveBJHand/Split,
-// resolveUTH, resolveRoulette, resolveLadder) plus spinFromRandom, re-derives every chip delta
-// under the real rules, and validates the legality of each event. The browser calls it and so does
-// the submit-score Edge Function, so client and server agree byte-for-byte (see
-// .claude/LEADERBOARD-INTEGRITY.md and PRD-integrity-phase-2.md).
+// ─── SCORE CHECK (REPLAY) ───────────────────────────────────────────────────
+// Plays a run again from its move log and works out what it should have scored. The server uses
+// this to check submitted scores, with the same rules and card code as the game. PURE: it never
+// touches S or the page.
 //
-// PURE: no DOM, no S, no sound, no credit/debit side effects on game state. Inputs in,
-// authoritative totals out. The file loads as a plain browser global (script tag, current
-// load order) AND as a Deno ESM import via the guarded shim at the bottom. No build step.
+// replayRun(seed, modifiers, transcript, opts) returns { chips, g1Net, g2Net, rNet, ladNet }
+//   seed        the seed for the day's cards
+//   modifiers   the day's modifier, or null. Any Player's Choice pick is already applied.
+//   transcript  the move log (S.tx)
+//   opts.deal       cards to use, for tests. Otherwise built from the seed.
+//   opts.spinWords  the saved random numbers for each spin: 0 is the main spin, 1 the re-spin
 //
-// replayRun(seed, modifiers, transcript, opts) → { chips, g1Net, g2Net, rNet, ladNet }
-//   seed       : the RNG seed (what mkRng/buildDeal consume; the server resolves overrides first)
-//   modifiers  : the day's resolved modifier preset object (Player's Choice already applied), or
-//                null/{} for a vanilla day. Read via a key-to-value accessor, exactly like getMod.
-//   transcript : S.tx: the flat append-only event log (see txLog / LEADERBOARD-INTEGRITY.md §2)
-//   opts.deal       : a pre-built Deal (defaults to buildDeal(seed)); tests pass a clean clone of
-//                     DEAL so the test-seed overrides line up.
-//   opts.spinWords  : { 0:[w,w,w,w], 1:[…] }: the crypto words the `spin` Edge Function stored,
-//                     keyed by idx (0 = main spin, 1 = re-spin). Required for roulette spins.
-//
-// Determinism gotchas pinned here (any drift = a replay mismatch): identical RNG draw order
-// (buildDeal is frozen), same Math.round in credit/debit, same modifier-application order, the
-// bj_first_ace shoe swap, a player blackjack still draws the dealer to 17+ (consumes the shoe),
-// the deck-tail consumers (Time Travel via the recorded street, Triple Threat's 3rd hole card,
-// uth_three_hole), and the Ladder run (free crash = +0, cash-out keeps the full pot, ties lose).
+// To match the game it must draw cards in the same order, round the same way and apply modifiers in
+// the same order. One easy one to miss: the dealer still draws to 17 when the player has blackjack.
+// See .claude/LEADERBOARD-INTEGRITY.md.
 
 // An illegal or forged event aborts the whole Run and the server rejects it. `.replayReason` carries
 // a short machine code (e.g. 'bj_overbet') for logging; the message is human-readable.
@@ -39,23 +27,11 @@ function _engMod(modifiers){
   return key => (modifiers && modifiers[key] !== undefined ? modifiers[key] : null);
 }
 
-// The running-balance win multiplier (winMultFor) and every per-game credit-from-result mapping
-// (bjAward/bjAwardSplit, uthAward, rouletteAward, ladderAward) are shared with the live games. They
-// live in the game files, return a pure settlement Ledger, and are applied here over the headless
-// accountant via applyLedger (core.js). Pinning them in one place is the whole point: live and replay
-// build the identical ledger, so they can no longer drift.
-//
-// bjRulesFor/uthRulesFor below are also registered as GAMES.bj.rulesFor / GAMES.uth.rulesFor (see the
-// comment on GAMES in core.js), but every call site here calls the named function directly rather
-// than through the registry, because each is already inside a function that statically knows its
-// own game (a replay handler, or an audit branch keyed on `record.slot`), so there's no generic
-// per-game loop here for the indirection to simplify. The registration exists so the registry is a
-// complete, checkable map of "which games have a rules bundle", not to change these call sites.
+// Payouts and win multipliers come from the game files, so the game and this check always pay the
+// same.
 
-// Headless Accountant adapter mirroring credit()/debit(): Math.round on every delta, debit floors at
-// 0. Tracks the LIVE balance (used only for winMult + legality); the returned score is recomputed
-// from the per-slot net sums, matching recalcChips() exactly.
-// @returns {Accountant}
+// Keeps a running chip total for the check. Must round like credit() and debit() in core.js. The
+// final score is added up from each game's result, the same way recalcChips() does it.
 function _engAcct(){
   return {
     chips: START_CHIPS,
@@ -64,9 +40,9 @@ function _engAcct(){
   };
 }
 
-// ─── BLACKJACK ────────────────────────────────────────────────────────────────
-// Soft Landing replay twin of _bjSafeHitSwap (bj.js): on a hand's first hit (length 2) swap the next
-// shoe card for the nearest later card that keeps the total ≤21, if it would otherwise bust.
+// ─── BLACKJACK ──────────────────────────────────────────────────────────────
+// Soft Landing, same as _bjSafeHitSwap in bj.js: if the first hit would bust, swap it with the
+// nearest later card that wouldn't.
 function _replaySafeHitSwap(shoe, idx, hand, mod, segEnd){
   if(!mod('bj_safe_hit') || hand.length !== 2) return;
   if(hVal(hand.concat(shoe[idx])) <= 21) return;
@@ -75,10 +51,8 @@ function _replaySafeHitSwap(shoe, idx, hand, mod, segEnd){
   if(si !== -1){ const t = shoe[idx]; shoe[idx] = shoe[si]; shoe[si] = t; }
 }
 
-// Shared: the bj_first_ace deal swap : if the next shoe card isn't an Ace, swap the nearest later
-// Ace into its slot (mutates the Deal copy in place, exactly like bjDeal mutates DEAL.bjShoe). Pure
-// given (shoe, idx, mod); the dev-only future-seed checker (seedcheck.js) calls the same helper so
-// the two can never deal a hand differently.
+// First Ace: if the next card isn't an ace, swap it with the nearest later one. Changes `shoe`. The
+// game, this check and the Seed Checker all use it.
 function bjFirstAceSwap(shoe, idx, mod, segEnd){
   if(!mod('bj_first_ace') || !shoe[idx] || shoe[idx].r === 'A') return;
   const end = segEnd == null ? shoe.length : segEnd;   // stay inside this hand's segment (hands are independent)
@@ -96,18 +70,16 @@ function _replayBJHand(tx, i, deal, mod, acct, addNet, st, seed){
   if(bet0 > maxFor('bj', acct.chips)) _replayFail('bj_overbet');
   acct.debit(bet0);
 
-  // Card source + cursor: the shared shoe at st.idx by default, or a fresh isolated deck under Double
-  // Vision (bj_two_hands), which never touches deal.bjShoe / st.idx, mirroring bjDeal's per-hand deck.
-  // draw() is the single sequential accessor both paths use (twin of bj.js _bjDraw).
+  // Where cards come from: the day's shoe, or a fresh deck on Double Vision days. Same as _bjDraw
+  // in bj.js.
   const Rbj = bjRulesFor(mod); // shared BJ rule bundle (same builder the live game calls via bjRules())
   const twoHands = Rbj.twoHands;
   let shoe = deal.bjShoe;
   if(twoHands){
     shoe = shuffle(buildDeck(), mkRng(seed + (st.hand + 1) * 97));
   } else {
-    // Each hand draws from its own fixed segment of the shoe, so a split/hit in one hand never shifts
-    // another's cards (BJ hands are independent). Reset the cursor to this hand's segment start.
-    // (Pre-cutover seeds return null → keep the old continuous cursor + unbounded swap; see bjSegStart.)
+    // Start at this hand's own spot in the shoe. On old days (null) keep going from where the last
+    // hand ended.
     const seg = bjSegStart(shoe.length, st.hand, seed);
     if(seg !== null) st.idx = seg;
     bjFirstAceSwap(shoe, st.idx, mod, bjSegStart(shoe.length, st.hand + 1, seed)); // Ace into the next slot, within-segment
@@ -150,13 +122,9 @@ function _replayBJHand(tx, i, deal, mod, acct, addNet, st, seed){
   const bjMult = Rbj.payout;
   const pBJ = isBJ(player), dBJ0 = isBJ(dealer);
 
-  // Naturals end the hand before the player can act. Stray recorded actions are skipped, not
-  // rejected: same leniency as the ended-hand path below and for the same reason. The client can
-  // log a tap landing the same beat the natural auto-settles (12 honest players hit this on
-  // 2026-06-26); the events draw no cards and move no chips here, and the outcome is already fixed
-  // as the natural settle. If a client ever acted on a natural for real, its submitted chips would
-  // diverge from this settle and surface as a replay mismatch, so skipping can't hide an inflated
-  // score. (The gather loop above already consumed the events; there is nothing to do with them.)
+  // A blackjack ends the hand before the player can act. Ignore any moves logged after it, because
+  // a tap can land just as the hand ends and real players have hit this. Those moves change
+  // nothing, so ignoring them can't raise a score.
   if(dBJ0 || pBJ){
     // Dealer blackjack settles on the two up-cards (no draw). A player blackjack with a non-BJ
     // dealer still draws the dealer to 17+ (bjResolve does), consuming the shoe: pin that here.
@@ -172,13 +140,9 @@ function _replayBJHand(tx, i, deal, mod, acct, addNet, st, seed){
     return _replayBJSplit(tx, j, deal, mod, acct, addNet, st, { player, dealer, bet0, actions, stand17 }, shoe, draw, seed);
   }
 
-  // Straight (no-split) play. Once the hand has definitively ended (a stand, a double, or a hit that
-  // reached 21+/busted), any further player event is a no-op the replay SKIPS rather than rejects:
-  // the outcome is already fixed and no extra card is owed, so honest scores are unchanged. Some
-  // clients log an action the same frame an auto-advancing hand ends (e.g. a stand recorded just as a
-  // hit busts the hand), and rejecting those would punish a legitimate result. Skipping (not touching
-  // `shoe`/`st.idx`) keeps the deck aligned for later games, and a trailing event can't inflate a
-  // score, so this never weakens the check. (The split path stays strict: no honest run has hit it.)
+  // A hand without a split. Once it's over, ignore any extra moves, since a tap can be logged just
+  // as the hand ends. They draw no cards and can't raise a score. Split hands are stricter and
+  // reject extra moves.
   let bet = bet0, doubled = false, ended = false;
   for(const ev of actions){
     if(ended) continue;
@@ -197,27 +161,16 @@ function _replayBJHand(tx, i, deal, mod, acct, addNet, st, seed){
   return j;
 }
 
-// Replays a split hand. `j` is the cursor at the first action; init carries the dealt cards and the
-// already-collected action list (which begins with the first 'split'). Mirrors the bjSplit /
-// bjAdvanceSplit / bjCheckSplitHand deck-consumption state machine, driven by the recorded actions.
-// `shoe` and `draw` are threaded from _replayBJHand so a Double Vision split draws from the same fresh
-// per-hand deck (under twoHands, draw() advances a local cursor, not st.idx). _replaySafeHitSwap still
-// reads st.idx, which is correct: safe_hit and two_hands never co-occur, so under two_hands it's a no-op.
-// This is an adapter over bj.js's split state machine (splitInit/splitResplit/splitAdvance/
-// splitCanAct/splitIsActionable), used by both the replay engine (decisions read from the transcript)
-// and the dev-only future-seed checker (decisions from a basic-strategy table), so their split draw
-// order can never diverge from each other or from live play: bj.js's bjSplit/bjAdvanceSplit/
-// bjCheckSplitHand call the exact same machine functions. This function only adds the deck draw/acct
-// plumbing the machine doesn't own, and turns "what should happen" into "ask nextAction, then do it".
-//   pair       : the opening matched pair [c0, c1]
-//   dealer     : the dealer's 2 up-cards (mutated: drawn to stand17)
-//   draw       : sequential card accessor (advances the caller's shoe/segment cursor)
-//   acct       : chip ledger {chips, debit}; the checker passes an unbounded stub (no real staking)
-//   beforeHit  : called with the active hand before each hit (Soft Landing swap); default no-op
-//   nextAction : (activeHand, {canResplit, canDouble, active}) → 'hit'|'stand'|'double'|'split', or null
-//                to stop (transcript exhausted; resolve the hands as they stand)
-//   fail       : illegal-state reporter (engine: _replayFail; default throws)
-// Returns { hands, bets, doubled, dealer } for the caller to settle (award vs count).
+// Plays out a split hand using the split rules from bj.js. The Seed Checker uses it too, with basic
+// strategy making the choices.
+//   pair        the two cards being split
+//   dealer      the dealer's cards. More are added as they draw.
+//   draw        takes the next card
+//   acct        the chip total
+//   beforeHit   runs before each hit (used for Soft Landing)
+//   nextAction  returns 'hit', 'stand', 'double', 'split', or null when there are no more moves
+//   fail        called if a move isn't allowed
+// Returns { hands, bets, doubled, dealer }.
 function bjSplitStep({ pair, dealer, bet0, mod, stand17, draw, acct, nextAction, beforeHit, fail }){
   const _fail = fail || _replayFail;
   const _beforeHit = beforeHit || (() => {});
@@ -226,9 +179,8 @@ function bjSplitStep({ pair, dealer, bet0, mod, stand17, draw, acct, nextAction,
   let { hands, bets, doubled, done } = splitInit(pair, bet0, draw);
   let active = 0;
 
-  // Advance to the next sub-hand that needs a player action, dealing a waiting sub-hand its 2nd card
-  // (splitAdvance doesn't draw — that's this caller's job, same division as bjAdvanceSplit) and
-  // auto-resolving any sub-hand already at 21+ (splitIsActionable · mirrors bjCheckSplitHand).
+  // Move to the next hand that needs a decision, giving it a second card if it's waiting for one.
+  // Hands at 21 or more are skipped.
   const settleToActionable = () => {
     while(true){
       if(hands[active].length === 1) hands[active].push(draw());
@@ -278,12 +230,8 @@ function bjSplitStep({ pair, dealer, bet0, mod, stand17, draw, acct, nextAction,
   return { hands, bets, doubled, dealer };
 }
 
-// Replays a split hand from the transcript. `init.actions` is the pre-collected consecutive bj action
-// list, beginning with the initial 'split'. Drives the shared bjSplitStep with a transcript-reading
-// callback (still strict: forged/extra actions abort the Run), then settles each sub-hand.
-// `seed` is needed by beforeHit's segment bound (bjSegStart): a split hit's Soft Landing swap must
-// stay inside this hand's shoe segment. Forgetting to thread it made every split+hit replay throw
-// (2026-07-01 prod replay_err:error spike); the regression test drives exactly that shape.
+// Plays out a split hand from the move log and adds up the result. Moves that aren't allowed stop
+// the check. `seed` is needed so that Soft Landing swaps stay inside this hand's part of the shoe.
 function _replayBJSplit(tx, j, deal, mod, acct, addNet, st, init, shoe, draw, seed){
   const { player, dealer, bet0, actions, stand17 } = init;
   const Rbj = bjRulesFor(mod); // shared BJ rule bundle (same builder bjResolve's split path uses)
@@ -312,13 +260,9 @@ function _replayBJSplit(tx, j, deal, mod, acct, addNet, st, init, shoe, draw, se
   return j;
 }
 
-// ─── ULTIMATE TEXAS HOLD'EM ─────────────────────────────────────────────────────
-// Replays one UTH hand starting at tx[i] (a 'deal' or 'skip'). Returns the cursor past it.
-// Shared: the per-hand UTH card layout (hole / dealer / community / private), mirroring uthDeal incl.
-// the per-hand fresh-deck mods (uth_pocket_aces, uth_suited_conn) and the deck-tail mods
-// (uth_three_hole, uth_sixth_card). Pure: (deal, mod, hand, seed) → { hole, dealer, comm, priv }.
-// Used by the replay path AND the dev-only future-seed checker (seedcheck.js) so neither can deal a
-// UTH hand differently. `comm` is a fresh array the caller may mutate (Time Travel re-deals it).
+// ─── ULTIMATE TEXAS HOLD'EM ─────────────────────────────────────────────────
+// The cards for one Hold'em hand, including modifiers that change them. PURE. Must match uthDeal in
+// uth.js. The caller may change `comm` (Time Travel does).
 function uthHandCards(deal, mod, hand, seed){
   const R = uthRulesFor(mod); // shared UTH rule bundle (same builder live uthDeal calls via uthRules())
   if(R.pocketAces){
@@ -362,10 +306,8 @@ function _replayUTHHand(tx, i, deal, mod, acct, addNet, st, seed){
   const antePortion = Math.ceil(ante / 2), blindPortion = Math.floor(ante / 2);
 
   let play = 0, raised = false;
-  // The engine's own street cursor: 'preflop' until the first check, 'flop' after one, 'turn' after
-  // two. Derived from the event walk (not read off the transcript) so the per-street raise-mult
-  // check below can't be gamed by a forged `st` field, and so older transcripts whose raise events
-  // carry no `st` still replay.
+  // Which stage the hand is at, counted from the checks so far. The log's own `st` value isn't
+  // trusted because it could be faked, and older logs don't have it.
   let street = 'preflop';
   let j = i + 1;
   while(j < tx.length && tx[j].g === 'uth' && tx[j].a !== 'deal' && tx[j].a !== 'skip'){
@@ -387,12 +329,8 @@ function _replayUTHHand(tx, i, deal, mod, acct, addNet, st, seed){
     } else if(ev.a === 'raise'){
       if(raised) _replayFail('uth_double_raise');
       const mult = ev.mult | 0;
-      // Enforce the same per-street legal multipliers the live buttons offer (preflop 4x/3x, flop 2x,
-      // turn 1x: UTH_STREET_GRAPH in uth.js, shared here via uthRaiseMultsFor so the check can't
-      // drift from the live gate uthPlaceRaise already applies). Validated against the engine's own
-      // derived `street`, never the transcript's `st` claim: without this check a forged transcript
-      // could claim a mult the UI can never produce for that street (e.g. a 1x flop raise), a
-      // variance-reducing cheat vector once replay enforcement is live.
+      // Only allow raises the game would have offered at this stage. Otherwise a faked log could
+      // use a cheaper raise than the real game allows.
       if(!uthRaiseMultsFor(street).includes(mult)) _replayFail('uth_bad_mult');
       const bet = antePortion * mult;
       if(acct.chips < bet) _replayFail('uth_raise_nofund');
@@ -420,9 +358,8 @@ function _replayUTHHand(tx, i, deal, mod, acct, addNet, st, seed){
   return j;
 }
 
-// ─── 5 CARD POKER (out of scope · stub) ─────────────────────────────────────────
-// Poker isn't live, so it has no replay path yet (PRD: stubbed slot only). Consume its events so a
-// dev-only transcript doesn't derail the walk; it contributes 0 to the score.
+// ─── 5 CARD POKER ───────────────────────────────────────────────────────────
+// Not live, so its moves are skipped and count for 0.
 function _replayPokerHand(tx, i, addNet, st){
   let j = i + 1;
   while(j < tx.length && tx[j].g === 'pk' && tx[j].a !== 'deal' && tx[j].a !== 'skip') j++;
@@ -465,9 +402,9 @@ function _replayRoulette(tx, i, deal, mod, acct, addNet, spinWords){
   return j;
 }
 
-// ─── THE LADDER ─────────────────────────────────────────────────────────────────
-// Replays the ladder run (consumes all leading 'lad' events). No stake debit · _ladSettle applies
-// the net delta at the end (free crash = +0, cash-out keeps the full pot, ties lose).
+// ─── THE LADDER ─────────────────────────────────────────────────────────────
+// Replays the Ladder run. Its bet isn't taken at the start, so only the final win or loss changes
+// the total.
 function _replayLadder(tx, i, deal, mod, acct, addNet){
   let j = i;
   const stakeEv = tx[j];
@@ -500,22 +437,11 @@ function _replayLadder(tx, i, deal, mod, acct, addNet){
   return j;
 }
 
-// ─── COMPOSE ──────────────────────────────────────────────────────────────────
-// Replay dispatch reads the same Game registry the live Run uses: each game's entry carries its
-// per-hand replay handler, adapted here to the bespoke argument list each one needs. Adding a game
-// is then one registry entry instead of an extra branch in the loop below, so live and replay can't
-// drift on which handler a game maps to. `_byTxKey` reverses txKey (the Transcript tag) back to the
-// registry key: the Transcript stores 'pk'/'r'/'lad' but the registry keys are 'poker'/'roulette'/
-// 'ladder'.
-//
-// Each handler declares its dependencies as data (`replayDeps`, ordered the same as its handler's
-// params); the wiring loop below builds the adapter from that declaration via `_pickFields`. This
-// replaced hand-picking fields off the per-Run context inline at each call site
-// (`(i,c) => _replayBJHand(c.tx, i, c.deal, c.mod, ...)`), where adding a context field meant editing
-// every one of these lines, and a typo or missing field only surfaced as an undefined mid-replay. Now
-// an unknown dep name (typo, or a field that was renamed) throws at wiring time (module load), not
-// mid-replay. `replayDeps` lives on the registry entry (not a separate map) so a game's replay
-// dependencies sit next to its other behaviour hooks, same place a reader would look for `.replay` itself.
+// ─── PUTTING IT TOGETHER ────────────────────────────────────────────────────
+// Connects each game to the function that replays it. The log uses short names ('pk', 'r', 'lad'),
+// and _byTxKey turns them back into game names.
+// replayDeps lists what each function needs, in the order it takes them. A misspelled name throws
+// as soon as the file loads.
 GAMES.bj.replayDeps       = ['tx', 'deal', 'mod', 'acct', 'addNet', 'bjSt', 'seed'];
 GAMES.uth.replayDeps      = ['tx', 'deal', 'mod', 'acct', 'addNet', 'uthSt', 'seed'];
 GAMES.poker.replayDeps    = ['tx', 'addNet', 'pkSt'];
@@ -527,11 +453,8 @@ const _REPLAY_HANDLER = {
   roulette: _replayRoulette, ladder: _replayLadder,
 };
 
-// Builds `(i, ctx) => handler(...deps.map(k => ctx[k]), i, ...)`. Every handler's signature is
-// `(tx, i, ...therest)`, so `i` (the transcript cursor, not part of the per-Run context) is spliced
-// in as the 2nd argument once `tx` is picked off `deps[0]`. Throws immediately if `deps` names a key
-// `ctx` won't have, catching a missing/renamed field at load time instead of mid-replay, since
-// `ctx`'s shape (built once in `replayRun`) is fixed and known here.
+// Builds the function that calls a game's replay with the values it asked for. `i`, the position in
+// the log, always goes second. Throws if a name isn't in ctxShape.
 function _pickFields(handler, deps, ctxShape){
   for(const k of deps) if(!(k in ctxShape)) throw new Error('replay dep unknown: ' + k);
   return (i, ctx) => {
@@ -580,9 +503,8 @@ function replayRun(seed, modifiers, transcript, opts = {}){
         borrowed = true; borrowAmount = e.amt | 0;
         acct.chips = borrowAmount; // borrowChips() does S.chips = amt (the busted stack was ~0)
       } else if(e.a === 'debt'){
-        // Prior-day borrow debt, logged by loadState when it deducts the loan from the day's
-        // starting stack. Mirror the deduction on the live balance (bet-cap legality) and in the
-        // final score below, or the replay would restore the 50 the player never had.
+        // Yesterday's loan, taken off at the start of the day. It has to come off here too, or the
+        // player would get those chips back.
         if(debtApplied) _replayFail('double_debt');
         debtApplied = e.amt | 0;
         acct.chips = Math.max(0, acct.chips - debtApplied);
@@ -597,19 +519,18 @@ function replayRun(seed, modifiers, transcript, opts = {}){
     else i++; // unknown event · skip
   }
 
-  // Authoritative score, recomputed exactly like recalcChips(): START − debt + borrow + every round's net.
+  // The final score, added up the same way as recalcChips(): 1000, minus yesterday's loan, plus
+  // today's, plus every result.
   const chips = START_CHIPS - debtApplied + (borrowed ? (borrowAmount || BORROW_AMOUNT) : 0)
     + net.bj + net.uth + net.pk + net.r + net.lad;
   const slotNet = k => net[GAMES[k]?.txKey] ?? 0;
   return { chips, g1Net: slotNet(GAME1), g2Net: slotNet(GAME2), rNet: net.r, ladNet: net.lad };
 }
 
-// ─── AUDIT ONE ROUND ────────────────────────────────────────────────────────────
-// Recomputes a single settled round's delta from its own recorded shape and the day's mods, so a
-// tampered delta no longer matches its cards/bets and can be caught. Covers
-// the slots whose record carries enough to recompute (bj non-split, uth, r); split bj and ladder
-// don't record per-sub-hand bets / the stake, so full re-derivation there is replayRun's job.
-// `mods` is the resolved preset; pass mods.wm to override the win multiplier (e.g. under comeback).
+// ─── CHECK ONE ROUND ────────────────────────────────────────────────────────
+// Works out one finished round again from its own record, to catch edited results. Covers normal
+// blackjack hands, Hold'em and roulette. Split hands and the Ladder don't save enough detail, so
+// only replayRun can check those. mods.wm overrides the win multiplier.
 function auditOutcome(record, deal, mods = {}){
   const mod = _engMod(mods);
   const wm = (mods.wm != null) ? mods.wm : winMultFor(mod, Infinity);
@@ -643,37 +564,25 @@ function auditOutcome(record, deal, mods = {}){
   return record.delta; // pk / lad · no independent re-derivation; trust the recorded delta
 }
 
-// ─── DAY RESOLUTION (server replay) ───────────────────────────────────────────────
-// Resolves the day's modifier the same way live play does (resolveDayMod + applyPlayersChoice,
-// see the "MODIFIER RESOLUTION" banner above core.js's normalizeModRef for the full precedence
-// chain). Live play reads "today's modifier" off S and today's date (_activeMod/getMod); the
-// server instead replays an explicit past seed with no live S, so this supplies the same two
-// calls with the submitted seed and the recorded Player's Choice pick. forcedMod is always null
-// here since it's dev-only and never set server-side. Returns the resolved preset object (the
-// shape replayRun's `modifiers` expects), or null on a vanilla day.
+// ─── THE DAY'S MODIFIER ─────────────────────────────────────────────────────
+// Finds a past day's modifier the same way the game does, from the date and the player's saved
+// pick. Returns null if there is none. See MODIFIER RESOLUTION in core.js.
 function replayDayMods(calSeed, pcPick){
   const y = Math.floor(calSeed / 10000), m = Math.floor((calSeed % 10000) / 100) - 1, d = calSeed % 100;
   const dayNum = Math.floor((Date.UTC(y, m, d) - START_DATE_UTC) / 86400000) + 1;
   return applyPlayersChoice(resolveDayMod(calSeed, dayNum, null), pcPick);
 }
 
-// The RNG seed for a calendar seed: DAILY_SEED_OVERRIDES swaps the card draws for some days (mods
-// and save slots are unaffected), exactly like getRngSeed() does in live play. buildDeal consumes
-// this, so the server must resolve it before calling replayRun.
+// The seed for a day's cards. Some days use a different one, set in DAILY_SEED_OVERRIDES. Same as
+// getRngSeed() in the game.
 function replayRngSeed(calSeed){
   return DAILY_SEED_OVERRIDES[calSeed] || calSeed;
 }
 
-// The furthest calendar-seed (YYYYMMDD) the deployed day-config actually covers: the max key
-// across DAILY_MODIFIERS and DAILY_SEED_OVERRIDES. Both tables are baked into the engine bundle
-// at build time, so a day whose modifier or seed-override was added or edited after the last
-// deploy is not represented here, and the server would replay it against stale config (the
-// 2026-06-16 seed-override incident: every honest run that day looked like an overbet).
-// submit-score uses this as a hard enforce horizon: it only treats the replay as authoritative
-// for seed <= horizon, leaving any day beyond the deployed config in shadow (flag-only). So a
-// forgotten redeploy degrades to "that day isn't enforced yet", never "that day rejects
-// everyone". Keep this populated ahead of today and redeploy after editing daily config
-// (see .claude/NEW-MODIFIER.md).
+// The last date the server has settings for. Settings are copied to the server when it's deployed,
+// so days added after that would be checked against the wrong cards or modifier. submit-score only
+// trusts the check up to this date. After changing the daily settings, redeploy submit-score. See
+// .claude/NEW-MODIFIER.md.
 function replayConfigHorizon(){
   let h = 0;
   for(const k in DAILY_MODIFIERS){ const s = +k; if(s > h) h = s; }
@@ -681,10 +590,8 @@ function replayConfigHorizon(){
   return h;
 }
 
-// ─── DUAL-MODE EXPORT ───────────────────────────────────────────────────────────
-// In the browser these are plain globals (script tag). Under a module loader (the Deno Edge
-// Function) expose them without a build step. The server bootstrap provides the pure dependencies
-// (resolvers, buildDeal, card helpers, constants) on globalThis before importing this file.
+// ─── SERVER EXPORT ──────────────────────────────────────────────────────────
+// In the browser these are ordinary globals. On the server they are exported from here.
 if(typeof module !== 'undefined' && module.exports){
   module.exports = { replayRun, auditOutcome, replayDayMods, replayRngSeed, replayConfigHorizon };
 }

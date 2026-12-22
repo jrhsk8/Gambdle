@@ -74,15 +74,12 @@ const PRESET_MODIFIERS = {
   comeback:        { type: 'cross',   title: "Comeback",             desc: "Wins pay 2x if you are below 1000 chips",         comeback: true,                              devNote: '' },
   all_in_or_skip:  { type: 'cross',   title: "Martingale",           desc: "All wins are doubled. You can only go all in.",   all_in_or_skip: true,                        devNote: '' },
   ladder_day:      { type: 'cross',   title: "The Ladder",           desc: "Bonus game after roulette with a free entry", ladder_free: 250, devNote: 'Hi-lo streak climb, shared sequence for everyone. Crash costs nothing, cash out keeps the full pot.' },
-  // RETIRED from CYCLE_ORDER (its 10-chip stack sat right on the min_chips floor, so a busted
-  // player's loan couldn't cover Hold'em's 2/3 ante cap). Preset kept, and its two played days
-  // pinned below, so Archive replay and the dev menu still resolve it.
+  // No longer used for new days: with only 10 chips on screen, a loan wasn't enough to bet in
+  // Hold'em. Kept because two past days used it.
   pocket_change:   { type: 'cross',   title: "Pocket Change",        desc: "Play with just 10 chips. Your final score is multiplied by 100.", chip_div: 100, min_chips: 100, devNote: 'Your chips wear the grey 10-chip look but each is worth 1. Internal balance/score/integrity all stay full-scale, so only the readouts shrink.' },
-  // Player's Choice — before the run, the player picks ONE of the three `choices` to be the day's
-  // modifier. Each variant below is just a different trio (any 3 non-choice preset keys); the
-  // load-time guard at the bottom of this file enforces exactly 3 valid keys per variant. Slot the
-  // variants into CYCLE_ORDER (spaced out) to offer different trios on different days. Two flavours:
-  // mixed (one mod from each game) and single-game (all three options affect the same game).
+  // Player's Choice: the player picks one of three modifiers before starting. Each version offers a
+  // different three, either one per game or all for the same game. `choices` must be exactly three
+  // real modifiers, which is checked at the bottom of this file.
   players_choice:        { type: 'choice', title: "Player's Choice",   desc: "Pick one of three modifiers to play today",               choices: ['bj_first_ace', 'uth_pocket_aces', 'r_hot_zero'],         devNote: 'Same three options for everyone.' },
   players_choice_payout: { type: 'choice', title: "Big Spender",       desc: "Pick one of three payout boosts to play today",           choices: ['double_pay', 'uth_double_play', 'r_double_all'],         devNote: '' },
   players_choice_wild:   { type: 'choice', title: "Wild Card",         desc: "Pick one of three high-variance modifiers to play today", choices: ['bj_wild_split', 'uth_three_hole', 'r_double_ball'],      devNote: '' },
@@ -110,19 +107,13 @@ const PRESET_MODIFIERS = {
   r_group_black:  { type: 'roulette', title: "In the Black",         desc: "Roulette: Winning number will be black.",         r_force_group: 'black', r_max_bets: 3,      devNote: '' },
 };
 
-// 
-// Daily cycling order : modifiers rotate through this list by slot index (day-1 mod length).
-// Two rhythm rules hold (enforced by the alternation tests in modifiers.test.js):
-//   1. No two roulette days are ever adjacent. There are 17 roulette entries vs 21 non-roulette,
-//      so roulette stays fully separated.
-//   2. Any two adjacent non-roulette days are DIFFERENT gameplay types (bj / uth / cross / choice).
-// The six Player's Choice variants (type 'choice') are interleaved, each placed right after a
-// roulette day; because they share the 'choice' type, rule 2 keeps any two of them from ever
-// landing back to back. With 21 non-roulette vs 17 roulette entries a strict 1:1 roulette
-// alternation is impossible, so a few adjacent non-roulette pairs exist by necessity (exactly
-// 21 - 17 = 4) : expected, not a regression.
-// The Jun 17-24 single-game showcase (Days 44-51) is pinned in DAILY_MODIFIERS, so CYCLE_ORDER
-// edits only affect Day 52 (Jun 25) onward : no past archive shifts.
+//
+// The repeating order of daily modifiers. The tests check two rules:
+//   1. Never two roulette days in a row.
+//   2. Any other two days in a row must be for different games.
+// Player's Choice counts as its own kind. There are 21 other days to 17 roulette days, so a few of
+// them have to sit next to each other.
+// Jun 17-24 is set in DAILY_MODIFIERS instead, so changes here don't affect those days.
 const CYCLE_ORDER = [
   'r_hot_numbers',         // 1  · roulette
   'uth_river_monster',     // 2  · uth
@@ -214,9 +205,7 @@ const DAILY_MODIFIERS = {
   20260614: 'ladder_day',          // Day 41: launch of The Ladder (free 250 hi-lo climb after roulette)
   20260615: 'r_group_25_36',       // Day 42: frozen at its pre-reorder cycle value before the v1.51 CYCLE_ORDER reshuffle
   20260616: 'r_double_ball',       // Day 43
-  // ── Jun 17-24 single-game showcase (Days 44-51): the 4 roulette force-groups + 4 new single-game
-  //    mods, interleaved roulette / new so no two roulette days touch. Pocket Change is unpinned and
-  //    now debuts via the cycle (Day 52+). ⚠ Redeploy the engine bundle before each new mod's day.
+  // Jun 17-24: four roulette days alternating with four new modifiers.
   20260617: 'uth_sixth_card',        // Day 44: Sixth Sense (UTH: private 6th community card)
   20260618: 'r_group_even',          // Day 45:
   20260619: 'bj_safe_hit',         // Day 45: Soft Landing (BJ: first hit can't bust)
@@ -232,12 +221,9 @@ const DAILY_MODIFIERS = {
   20260915: 'pocket_change',       // Day 134 (live when the retirement shipped)
 };
 
-// 
-// RNG seed overrides by date: maps a calendar date (YYYYMMDD) to a different seed.
-// Only the card draw sequence changes; mods and save slots are unaffected.
-// Add an entry here to swap tomorrow's cards before it goes live.
-// 
-// Example: 20260528: 20260601  → May 28 uses June 1st's card draws
+//
+// Use different cards on a given date. Only the cards change, not the modifier or the save.
+// Example: 20260528: 20260601 gives May 28 the cards from June 1.
 const DAILY_SEED_OVERRIDES = {
   // 20260528: 20260601,
   20260609: 20260103,
@@ -254,9 +240,8 @@ const DAILY_SEED_OVERRIDES = {
   20260718: 20190218, // was 4/6 (Wait, how?)
   20260721: 20190222, // was 4/6 (River Monster)
   20260722: 20190224, // was 4/6 (Dozen I)
-  // Rerolled by `npm run reroll:seeds` (tests/harness/reroll-seeds.js): every day that scored 4+/6 on
-  // the Seed Checker gets a random 9xxxxxxx deck that scores 3 or less under that day's mod. The script
-  // rewrites everything between these two marker lines, so don't hand-edit inside them.
+  // Written by `npm run reroll:seeds`, which replaces days where 4 or more of the 6 hands can't be
+  // won. Don't edit between the two marker lines.
   // reroll-seeds:begin
   20260928: 91835342, // was 4/6 (Big Spender)
   20260930: 91067294, // was 4/6 (Suited Up)
@@ -393,16 +378,11 @@ Object.entries(PRESET_MODIFIERS).forEach(([name, mod]) => {
   });
 });
 
-// ─── DECLARED SCHEMA (catches typo'd/malformed modifier keys) ───────────────────────────────────────
-// The two checks above only catch a bad reference (a CYCLE_ORDER/choices entry pointing at a
-// preset that doesn't exist). They can't catch a bad key inside a preset itself: `{ br_payout:
-// 3.0 }` (typo'd `bj_payout`) is a perfectly valid-looking object, so `getMod('bj_payout')`
-// silently returns null forever and the day quietly plays default rules. MODIFIER_SCHEMA below is
-// the declared list of every real modifier key: `type` for a shape check, `game` for the dead-key
-// sweep. Derived by grepping every `getMod('...')`/`mod('...')` call site across src/ (see
-// bjRulesFor/uthRulesFor/spinModsFor for the per-game rule bundles). If you add a new modifier
-// key, add its row here (NEW-MODIFIER.md step 1 already has you touching this doc comment).
-// `type` values: 'number' | 'bool' | a fixed array of allowed values (enum, e.g. r_force_group).
+// ─── MODIFIER KEYS ──────────────────────────────────────────────────────────
+// Every modifier key that exists, so a typo is caught instead of quietly doing nothing. Add new
+// keys here.
+//   type  'number', 'bool', or a list of allowed values
+//   game  which game reads it
 const MODIFIER_SCHEMA = {
   // Blackjack (src/bj.js bjRulesFor + card-forcing reads)
   bj_payout:        { type: 'number', game: 'bj' },
@@ -446,16 +426,14 @@ const MODIFIER_SCHEMA = {
 // its MODIFIER_SCHEMA keys. Anything outside both sets is an unrecognized key (typo).
 const _MODIFIER_META_KEYS = ['type', 'title', 'desc', 'devNote', 'choices'];
 
-// Strict-mode gate: mirrors core.js's _testActive/DEV_OVERRIDE check, but self-contained: this
-// file loads BEFORE core.js (see index.html), so DEV_OVERRIDE doesn't exist yet at this point, and
-// under the server engine bundle `window` is a stub ({location:{search:''}}) so this reads false
-// there too. Keeps the deep walk below at zero cost in production and in the replay engine.
+// Only run these checks in dev mode and tests. This file loads before core.js, so it can't use
+// DEV_OVERRIDE.
 const _modifiersStrict = () =>
   (typeof window !== 'undefined') &&
   (new URLSearchParams(window.location.search).get('dev') === 'true' || !!window.__GAMBDLE_TEST__);
 
-// Validates one preset object's keys/value-shapes against MODIFIER_SCHEMA + _MODIFIER_META_KEYS.
-// `label` is just for the error message (a PRESET_MODIFIERS key, or "<parent> choice <key>").
+// Checks one modifier for unknown keys and wrong value types. `label` is only used in the error
+// message.
 function _validateModifierShape(mod, label) {
   for (const k of Object.keys(mod)) {
     if (_MODIFIER_META_KEYS.includes(k)) continue;
@@ -475,19 +453,13 @@ function _validateModifierShape(mod, label) {
   }
 }
 
-// The deep schema walk: dev/test only (see _modifiersStrict), so prod load cost is one boolean
-// check. Validates every PRESET_MODIFIERS entry (including a choice preset's nested `choices`
-// options: a trio can reference a retired preset, and retired presets are never deleted per
-// NEW-MODIFIER.md, so they must keep validating forever too) plus the CYCLE_ORDER/DAILY_MODIFIERS
-// reference checks the two checks above already do. A key in MODIFIER_SCHEMA that no preset ever
-// sets is left as a comment-level "dead key" note below rather than a thrown error: a retired-but-
-// unused schema row isn't a load-time bug the way a typo is.
+// Checks every modifier against the list above, including old ones that are no longer used, because
+// archive days still need them. A key that no modifier uses is fine.
 if (_modifiersStrict()) {
   Object.entries(PRESET_MODIFIERS).forEach(([name, mod]) => {
     _validateModifierShape(mod, name);
     if (mod.choices) mod.choices.forEach(k => _validateModifierShape(PRESET_MODIFIERS[k], `${name} choice "${k}"`));
   });
-  // Every schema key should be read somewhere in src/: this is intentionally NOT enforced (a
-  // dead key is a cleanup nit, not a correctness bug), just documented: grep
-  // `getMod\('KEY'\)|mod\('KEY'\)` per MODIFIER_SCHEMA key if you ever suspect one rotted.
+  // Unused keys aren't reported, since they do no harm. To find them, search src/ for getMod('KEY')
+  // and mod('KEY').
 }

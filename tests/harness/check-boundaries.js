@@ -29,7 +29,7 @@ const MANIFEST = {
     'START_DATE_UTC', 'SUPABASE_ANON_KEY', 'SUPABASE_HEADERS', 'SUPABASE_URL', '_PHOENIX_OFFSET_MS',
     '_backlogSeed', '_canShowBorrow', '_effectiveBorrowAmount', '_lbTopPct', '_ls', '_nextDailySeed',
     '_testActive', 'applyLedger', 'applyPlayersChoice', 'buildDeck', 'card', 'computeStreak', 'credit', 'debit',
-    'getActiveSeed', 'getDailySeed', 'getDayNum', 'getDeviceId', 'getMod', 'getNetTier',
+    'getActiveSeed', 'getDailySeed', 'liveSeed', '_seedDayIndex', 'getDayNum', 'getDeviceId', 'getMod', 'getNetTier',
     'getRngSeed', 'getStateKey', 'getTier', 'cVal', 'hVal', 'hValSoft', 'hValDisplay', 'isBJ', 'isChipBusted',
     'LEDGER_REASONS', 'ledgerEntry', 'liveAcct', 'loadState', 'mkCredit', 'mkDebit', 'mkRng', 'mutate', 'next', 'normalizeModRef',
     'pendingPlayersChoice', 'profileStats', 'resolveDayMod', 'saveState', 'shuffle', 'suitedConnectorDeal',
@@ -48,7 +48,7 @@ const MANIFEST = {
   'flow.js': [
     '_enterFirstSlot', '_nextHand', '_noAnim', '_noLegalBet', '_resultPanel', '_skipHand',
     '_skipUnbettable', '_submitBorrow', '_submitClient', '_unstickBetPhase', 'advanceTo', 'goTo',
-    'navRender', 'render', 'restoreHistory', 'resultAdvanceBtn', 'startGame', 'updateChipDisplay',
+    'navRender', 'render', 'restoreHistory', 'resultAdvanceBtn', 'startGame', 'updateChipDisplay', 'watchForUpdates',
   ],
   'game.js': [],
   'gametext.js': [
@@ -73,7 +73,7 @@ const MANIFEST = {
   ],
   'ui.js': [
     '_refreshShareBox', 'aiosRow', 'allIn', 'betInlay', 'betInlaySum', 'canBetOn', 'cardHTML', 'cfmt', 'cfmtK',
-    'chipDispDiv', 'chipScale', 'chipSel', 'col', 'csign', 'doShare', 'fmt', 'fmtK', 'gameControls',
+    'chipDispDiv', 'chipScale', 'chipSel', 'col', 'colFelt', 'csign', 'doShare', 'fmt', 'fmtK', 'gameControls',
     'gameDots', 'hdr', 'maxBet', 'modBannerHTML', 'nextBtn', 'patchBetUI', 'patchEl', 'patchGroup',
     'patchOrRender', 'patchZones', 'renderCards', 'sign', 'toast',
   ],

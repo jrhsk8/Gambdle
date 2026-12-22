@@ -1,24 +1,21 @@
-// ─── CONTENTS (grep the banner/function name; line numbers drift) ──────────
-//   GAME_VERSION · _ls storage wrapper · getDeviceId
-//   mkRng (SplitMix32) · daily/backlog/test seeds · Phoenix day math
-//     (getDailySeed, getActiveSeed, getRngSeed, getStateKey, getDayNum)
-//   computeStreak · UNLOCKS · profileStats
-//   game slots (GAME1/GAME2) · GAMES registry (GAME_META, NEXT_SCREEN) · next() run-order resolver
-//   SUPABASE CONFIG (URL, anon key, SUPABASE_HEADERS) · DEV_OVERRIDE
-//   modifier access: _activeMod, getMod, pendingPlayersChoice
-//   CARD UTILITIES (buildDeck, shuffle, hVal, isBJ)
-//   → THE DEAL lifted to deal.js (genDeal → DEAL, card/seed overrides)
-//   chips: START_CHIPS, BORROW_AMOUNT, CHIP_TIERS/getTier, NET_TIERS/getNetTier
-//   GLOBAL STATE (the S object) · borrow/bust helpers · winMult
-//   CHIP ACCOUNTING (credit, debit) · Accountant/liveAcct · applyLedger
-//   LEDGER ENTRY GRAMMAR (ledgerEntry, mkCredit/mkDebit, LEDGER_REASONS): validated Ledger entry factory
-//   saveState / loadState   ·   → THE RECORD lifted to record.js (mkOutcome, recalcChips, gameNet/gameHistory, txLog + shape guards)
+// ─── CONTENTS (search for these names; line numbers change) ─────────────────
+//   Version, storage and device ID
+//   Random numbers, seeds and day math: mkRng, getDailySeed, getActiveSeed, getRngSeed, getDayNum
+//   Streaks and stats: computeStreak, UNLOCKS, profileStats
+//   Games: GAMES, GAME1/GAME2, NEXT_SCREEN, next()
+//   Supabase address and key, dev mode (DEV_OVERRIDE)
+//   Modifiers: getMod, resolveDayMod, pendingPlayersChoice
+//   Cards: buildDeck, shuffle, hVal, isBJ
+//   Game state (S), loans and going bust, winMult
+//   Chips: credit, debit, applyLedger, payout entries
+//   Saving: mutate, saveState, loadState
+// The day's cards are in deal.js. Results and the move log are in record.js.
 // ───────────────────────────────────────────────────────────────────────────
 
 // Set browser tab title
 document.title = "♠️ Gambdle";
 
-const GAME_VERSION = 'v1.99';
+const GAME_VERSION = 'v1.100';
 
 // Storage wrapper: tries localStorage, falls back to sessionStorage (private browsing).
 // State survives tab refreshes in either case; sessionStorage clears when the tab closes.
@@ -54,25 +51,25 @@ function mkRng(seed) {
     return ((s ^ (s >>> 14)) >>> 0) / 0x100000000; // 0x100000000 = 2^32, normalizes to [0,1)
   };
 }
-// Returns today as a YYYYMMDD integer in Phoenix time (MST, UTC-7, no DST).
-// Used as both the RNG seed and the storage key, so everyone resets at midnight Arizona.
+// The date right now in Arizona, as YYYYMMDD. A new day starts at midnight there for everyone.
 const _PHOENIX_OFFSET_MS = 7 * 60 * 60 * 1000;
-const getDailySeed = () => { const d=new Date(Date.now()-_PHOENIX_OFFSET_MS); return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate(); };
+const liveSeed = () => { const d=new Date(Date.now()-_PHOENIX_OFFSET_MS); return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate(); };
+// The day this page is playing, fixed when it loads. A run that goes past midnight still belongs to
+// the day it started: same cards, same save, same leaderboard. flow.js reloads the page for the new day.
+const _pageSeed = liveSeed();
+const getDailySeed = () => _pageSeed;
 // Returns the seed (YYYYMMDD) for the next Phoenix-time calendar day.
-const _nextDailySeed = () => { const d=new Date(Date.now()-_PHOENIX_OFFSET_MS); d.setUTCDate(d.getUTCDate()+1); return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate(); };
+const _nextDailySeed = () => { const s=getDailySeed(), d=new Date(Date.UTC(Math.floor(s/10000),Math.floor((s%10000)/100)-1,s%100+1)); return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate(); };
 let _backlogSeed = (() => { const v=parseInt(_ls.getItem('gambdle_backlog_seed')||'0'); return v||null; })();
-// Top-percentile (e.g. 12 = top 12%) for the current results run, filled in later by the
-// leaderboard fetch. null until known, or when there aren't enough players for it to mean anything.
-// buildShareText() reads it to add a "Finished Top X%" line once the rank comes back.
+// Today's rank as "top X%", e.g. 12. Filled in once the leaderboard answers, and null until then or
+// when too few people have played. buildShareText() uses it for the "Top X%" line.
 let _lbTopPct = null;
 const getActiveSeed = () => _backlogSeed || getDailySeed();
 // Test-only setter: lets dev-advanced.test.js override _backlogSeed without a page reload.
 function _setBacklogSeedForTest(v) { _backlogSeed = v; }
-// The test seed only takes effect in dev mode (?dev=true) or under the unit-test harness
-// (which sets window.__GAMBDLE_TEST__), never in normal play, even if the flag lingers in
-// localStorage from a past dev session. Dev mode force-sets the flag on load (see DEV_OVERRIDE
-// init below), so a dev session is ALWAYS sandboxed onto the practice deck + test save key — it
-// never touches the live day. DEV_OVERRIDE is read lazily (defined later in this file).
+// The test seed only counts in dev mode or under the test harness, so a leftover flag in
+// localStorage can't affect a real player. DEV_OVERRIDE is defined further down, so this must stay
+// a function.
 const _testActive = () => (!!DEV_OVERRIDE || !!(typeof window!=='undefined'&&window.__GAMBDLE_TEST__)) && !!_ls.getItem('gambdle_use_test_seed');
 function getRngSeed() { return _testActive()?1:(DAILY_SEED_OVERRIDES[getActiveSeed()]||getActiveSeed()); }
 function getStateKey() { return _testActive()?'gambdle_test_state':STORAGE_KEY+getActiveSeed(); }
@@ -88,13 +85,10 @@ const getActiveDayNum = () => { const s=getActiveSeed(); const y=Math.floor(s/10
 // two played days are calendar-adjacent regardless of month boundaries.
 const _seedDayIndex = s => { const y=Math.floor(s/10000),m=Math.floor((s%10000)/100)-1,d=s%100; return Math.floor((Date.UTC(y,m,d)-START_DATE_UTC)/86400000); };
 
-// Daily streak from the player's completed-day history (gambdle_history, keyed by seed).
-// Returns { current, best }:
-//   current: consecutive days played ending at endSeed (today by default). Pass
-//     includeEnd=true to count endSeed itself even if it isn't saved yet: the results
-//     screen renders before saveState() writes today's entry.
-//   best: longest consecutive run anywhere in history.
-// A missed day breaks the run. Reads localStorage defensively: corrupt JSON means no streak.
+// Works out the daily streak from saved history (gambdle_history). A missed day breaks it.
+//   current: days in a row ending at endSeed. includeEnd counts endSeed even if it isn't saved yet,
+//   because the results screen draws before today is saved.
+//   best: the longest run ever.
 function computeStreak(endSeed = getDailySeed(), includeEnd = false) {
   let hist = {};
   try { hist = JSON.parse(_ls.getItem('gambdle_history') || '{}'); } catch (_e) {}
@@ -108,9 +102,8 @@ function computeStreak(endSeed = getDailySeed(), includeEnd = false) {
   return { current, best };
 }
 
-// Cosmetic unlock catalog, the single source for the profile window's badge grid.
-// prefKey is the *_unlocked preference flag set when the player first hits the threshold;
-// thresholds also appear as hint strings in the Preferences pickers (menus.js PICKER_ITEMS).
+// Things players unlock by reaching a score. prefKey is the setting that remembers the unlock. The
+// thresholds are also written out in the hints in PICKER_ITEMS (menus.js).
 const UNLOCKS = [
   { prefKey: 'orange_back_unlocked', icon: '🟠', label: 'Orange Back', threshold: 1500 },
   { prefKey: 'green_theme_unlocked', icon: '🌿', label: 'Green Theme', threshold: 2000 },
@@ -120,16 +113,10 @@ const UNLOCKS = [
   { prefKey: 'golden_back_unlocked', icon: '✨', label: 'Golden Back', threshold: 10000 },
 ];
 
-// Lifetime stats for the Player Profile window, derived from gambdle_history and
-// gambdle_highscore. Returns all zeros (and a 28-cell all-'miss' calendar) for a new
-// player or a corrupt history; never throws.
-//   streak   current daily streak. Counts back from today; if today isn't finished
-//            yet it counts back from yesterday instead, since an unfinished today
-//            doesn't break the run, only an actually missed day does.
-//   longest  longest consecutive run anywhere in history (computeStreak's best).
-//   calendar last 28 Phoenix days, oldest first (index 27 = today):
-//            'profit' (>= START_CHIPS, breaking even counts), 'loss' (1..999),
-//            'bust' (0), 'miss' (no entry).
+// Lifetime stats for the Player Profile window. New players and unreadable history give all zeros.
+//   streak: counts back from today, or from yesterday if today isn't finished yet.
+//   calendar: the last 28 days, oldest first. 'profit' is 1000 or more, 'loss' is 1 to 999, 'bust'
+//   is 0, 'miss' is a day not played.
 function profileStats() {
   let hist = {};
   try { hist = JSON.parse(_ls.getItem('gambdle_history') || '{}'); } catch (_e) {}
@@ -158,9 +145,7 @@ function profileStats() {
   return { daysPlayed, streak, longest, best, avg, net, busts, calendar, calDates };
 }
 
-// "M/D" date label (no leading zeros) for each of profileStats's 28 calendar cells, in the same
-// order: oldest first, index 27 = today. todaySeed is a YYYYMMDD integer; walks back one
-// calendar day per cell, so Date arithmetic handles every month/year boundary.
+// Date labels like "12/21" for the 28 calendar days, oldest first. todaySeed is YYYYMMDD.
 function _calLabels(todaySeed) {
   const y = Math.floor(todaySeed / 10000);
   const mo = Math.floor((todaySeed % 10000) / 100);
@@ -181,26 +166,15 @@ function card(r,s){return{r,s:{s:'♠',h:'♥',d:'♦',c:'♣'}[s]||s};}
 const GAME1 = _ls.getItem('gambdle_dev_game1') || 'bj';
 const GAME2 = _ls.getItem('gambdle_dev_game2') || 'uth';
 
-// The game registry, one table keyed by screen name. The lifecycle code reads this instead of
-// switching on S.screen everywhere. Add a new game here.
-//   meta     display payload for slot games only; the derived GAME_META below feeds the dev menu
-//            and share text. Roulette is a playable screen but never a slot, so it has no meta.
-//   phaseKey the S field holding this screen's phase ('bet' during the initial bet phase)
-//   betKey   the S field holding the current bet amount
-//   handKey  the S field counting hands played (the 3-hand card games only; single-run games omit it)
-//   reset    the hand-reset function, attached by each game's own file (which loads after core.js)
-//            and used by the borrow flow to return the player to a fresh bet phase
-//   nextHand advances to the next hand (the result panel's advance button), attached by each card
-//            game as () => _nextHand(<its reset>) and called by advanceHand() (flow.js)
-//   resume   restores mid-animation state after a refresh, attached by each game's own file and
-//            called by _resumeAfterRefresh (game.js) keyed on S.screen. Each guards its own phase.
-//            Blackjack is the exception: its resume (_bjResumeAfterRefresh) stays a separate boot
-//            call because of its dealer-draw choreography.
-//   patchBet game-specific bet-UI patch (the roulette selection box, the UTH stake summary and pay
-//            table), called by patchBetUI(bet) so the shared chip-UI code stays free of per-game
-//            knowledge. Only roulette and UTH register one; others have no bet-UI extras.
-// meta.short: label used in dev menu buttons and share text. meta.icon: on-screen SVG/glyph (rendered
-// as HTML). meta.shareIcon: plain emoji/glyph for the copyable share text, must stay text, never <svg>.
+// Every game, keyed by screen name. Shared code reads this table instead of checking which game is
+// running, so a new game starts here.
+//   meta      name, icons and description. Roulette has none because it is always the finale.
+//   phaseKey  the S field for the game's phase
+//   betKey    the S field for the current bet
+//   handKey   the S field for the hand number (3-hand games only)
+//   historyKey  the S field listing finished hands
+//   txKey     the game's short name in the move log that gets sent to the server
+// meta.icon is HTML. meta.shareIcon has to be plain text because it goes in the copied share text.
 const GAMES = {
   bj:      { meta: { icon: icon('cards'),  shareIcon: '🃏', name: 'Blackjack',             short: 'Blackjack',    desc: '3 hands · Hit, Stand, Double, Split' }, phaseKey: 'bjPhase',  betKey: 'bjBet',   handKey: 'bjHand', historyKey: 'bjHistory', txKey: 'bj' },
   uth:     { meta: { icon: '♠',            shareIcon: '♠',  name: "Ultimate Texas Hold'em", short: "Hold'em",      desc: '3 hands · Ante, Blind & Play' },        phaseKey: 'uthPhase', betKey: 'uthAnte', handKey: 'uthHand', historyKey: 'uthHistory', txKey: 'uth' },
@@ -208,64 +182,24 @@ const GAMES = {
   ladder:  { meta: { icon: icon('ladder'), shareIcon: '🪜', name: 'The Ladder',             short: 'The Ladder',   desc: '1 run · Higher or lower, ties lose' },  phaseKey: 'ladPhase', betKey: 'ladBet', txKey: 'lad' },
   roulette:{ phaseKey: 'rPhase', betKey: 'rBet', txKey: 'r' },
 };
-// txKey: the short tag a game writes into the transcript (txLog {g}) and the net bucket the replay
-// engine accumulates into. It's the one link between a game's registry entry and its replay handler.
+// txKey also names the total that the server's score check adds up for each game.
 
-// ── reset(reason) ─────────────────────────────────────────────────────────
-// Every call to a game's reset, whether through the registry (GAMES[g].reset()) or directly
-// (resetBJHand/resetUTHHand/resetLadderRun/the poker inline), passes a `reason` string naming why
-// the caller wants a fresh bet phase. Every reason produces identical behavior today (the reset
-// functions accept it and ignore it); it just makes each call site say why it's resetting. The
-// reasons in use (from flow.js, menus.js, dev.js):
-//   'hand-advance' moving to the next of this slot's 3 hands within the same round: the normal
-//                  "Next Hand ->" path (_nextHand, flow.js) and its all-in-or-skip sibling
-//                  (_skipHand, flow.js). Counters/history (S.<g>Hand, S.<g>History) are not touched
-//                  here: they're advanced by the hand's own resolve/skip path before reset runs.
-//                  Reset only clears the per-hand scratch fields (cards, bet, phase, split state,
-//                  animation cursors).
-//   'borrow-prep'  preparing the slot the player will return to if they accept the borrow loan,
-//                  called from advanceTo() the moment a "Game Over" bust is detected at a result
-//                  phase (before the borrow screen is even shown) so a later return lands on a clean
-//                  bet phase. Same field-clearing as hand-advance; counters/history are likewise
-//                  untouched, since a borrowed return continues the same round rather than restarting it.
-//   'dev-jump'     dev-only direct entry into a fresh Ladder run, bypassing the normal round flow
-//                  (the dev Jump submenu's "-> The Ladder" and devLadder(), which also forces the
-//                  ladder_day mod). Ladder has no handKey/historyKey (it's a single run, not a
-//                  3-hand slot) so there's no counter to preserve; reset just re-arms S.ladPhase/
-//                  ladBet/ladFree/ladIdx/ladRung/ladResult to their fresh-run values.
-// A slot's first entry each day (GAME1 at run start, GAME2 arriving via NEXT_SCREEN) never calls
-// reset at all, since S starts each day already clean. Roulette and the Ladder's real (non-dev)
-// free-bonus entry are likewise reset-free for the same reason: both are played at most once per
-// day, so 'borrow-prep'/'hand-advance' never reach them with stale state to clear (GAMES.roulette.reset
-// and GAMES.ladder.reset stay the core.js no-op default).
+// reset(reason) puts a game back to a fresh bet screen. The reason is only a label for readers:
+//   'hand-advance'  moving to the next hand
+//   'borrow-prep'   the player went bust and may come back after a loan
+//   'dev-jump'      the dev menu jumped straight into the Ladder
+// Reset clears the current hand only. The hand count and finished hands are left alone.
 
 
-// ── Per-game behavior hooks ──────────────────────────────────────────────
-// Every game entry has the same set of hooks, defaulted to no-ops here so the lifecycle can call
-// any hook without checking first. Each game's own file loads after core.js and overrides the
-// hooks it needs; a game that doesn't need one keeps the no-op. That's why flow.js / game.js /
-// ui.js never need a `?.` guard on these calls: a registry entry always has them as functions
-// (the only thing a caller still checks is whether S.screen is a game at all; shell screens like
-// intro/borrow/results aren't in GAMES). The hooks:
-//   screen   returns the screen's HTML (set by every game; not defaulted, so a missing one is a bug)
-//   reset    return the game to a fresh bet phase (card games; no-op for single-run games).
-//            Called as reset(reason), see the reset(reason) note above.
-//   nextHand advance to the next hand (card games; no-op for single-run games)
-//   resume   restore mid-animation state after a refresh (no-op where the screen restores instantly)
-//   patchBet sync the game's own bet UI on a bet change (UTH + roulette; no-op otherwise)
-// (replay is attached later by engine.js for all games; it's the replay-side hook, not a live one.)
-// rulesFor is optional, not defaulted like the hooks above: a pure `(mod) => {...scalars/flags}`
-// builder for the day's per-game rule bundle, given a mod accessor (getMod live, _engMod in replay).
-// Only bj and uth register one (bjRulesFor/uthRulesFor, in their own files); this avoids duplicating
-// the same rule defaults separately in the live game and in engine.js. Roulette's spinModsFor/
-// evalBetModsFor do the same job in a different shape (they also fold in non-modifier inputs like
-// the locked bets, win multiplier, spin override), so they aren't wired here. Ladder has no builder
-// at all: it reads getMod('ladder_free') directly (a `cross`-attributed key in MODIFIER_SCHEMA, not
-// a ladder-owned one). tests/modifiers.test.js checks that reads stay consistent with MODIFIER_SCHEMA's
-// `game` attribution, but nothing enforces it at runtime: a schema key legitimately read outside its
-// game's rulesFor (e.g. uth_river_monster/uth_time_travel read straight off getMod in uth.js's
-// display/redeal logic rather than through uthRulesFor) is fine; the test documents which keys
-// those are.
+// Each game's own file replaces the functions it needs. The rest do nothing, so callers never have
+// to check whether one exists.
+//   screen    returns the screen's HTML (every game must set this)
+//   reset     back to a fresh bet screen
+//   nextHand  go to the next hand
+//   resume    pick an animation back up after a page refresh
+//   patchBet  update game-specific parts of the bet screen
+// engine.js adds a `replay` function to each game for the server's score check. Blackjack and
+// Hold'em also add `rulesFor`, which turns today's modifier into a small set of rules.
 for (const _g of Object.values(GAMES)) {
   _g.reset    = _g.reset    || (() => {});
   _g.nextHand = _g.nextHand || (() => {});
@@ -284,17 +218,13 @@ const GAME2_OPTIONS = GAME1_OPTIONS;
 // Navigation sequence: after each game advance to the next; roulette is always last.
 const NEXT_SCREEN = { [GAME1]: GAME2, [GAME2]: 'roulette' };
 
-// The one place that answers "what screen comes next?". `cur` is the screen being left (a game
-// slot, or a results-bound destination); `f` carries the run facts the choice needs, all passed
-// in (no S/DOM read), so it's unit-testable without a DOM:
-//   handsLeft          the current game still has hands to play, so stay on this slot
-//   ladderFree         active ladder_free bonus stake (truthy on a bonus day)
-//   ladPlayed          the free bonus round has already run
-//   rResolved          roulette has resolved
-//   busted, borrowUsed gate the detour; it fires only when the two agree
-// Order: a game slot goes to its NEXT_SCREEN successor (roulette is last); anything with no
-// successor goes to results; and a results-bound finish on a bonus day detours once into the
-// free Ladder round.
+// Which screen comes after `cur`? Everything it needs is passed in through `f`:
+//   handsLeft   still hands to play, so stay here
+//   ladderFree  today has the free Ladder bonus round
+//   ladPlayed   that bonus round is already done
+//   rResolved   roulette is finished
+//   busted, borrowUsed   the bonus round only happens when these two match
+// Normal order is game 1, game 2, roulette, results, with the bonus round just before results.
 function next(cur, f = {}){
   if(f.handsLeft) return cur;
   let s = NEXT_SCREEN[cur] || 'results';
@@ -308,9 +238,8 @@ const ANIM_NONE = 99; // sentinel: suppress card animation on this hand
 // ─── SUPABASE CONFIG ──────────────────────────────────
 const SUPABASE_URL = 'https://kxbteesmfozqzoxzktzv.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt4YnRlZXNtZm96cXpveHprdHp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMDk3OTEsImV4cCI6MjA5Mzc4NTc5MX0.oiDpuibLU5zZWKjm5LEoXRJGyOLBWieSO5FhPl4I3UU';
-// Standard headers for authenticated Supabase REST / RPC / Edge Function calls (the anon key is
-// public by design; row-level security enforces write rules). Spread in extra headers per call,
-// e.g. { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' }.
+// Headers for every Supabase request. The key is meant to be public. The database's own rules
+// decide what it can do.
 const SUPABASE_HEADERS = { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` };
 
 // DEV_OVERRIDE turns on via ?dev=true in the URL.
@@ -318,36 +247,23 @@ const urlParams = new URLSearchParams(window.location.search);
 let DEV_OVERRIDE = urlParams.get('dev') === 'true' ? {} : null;
 if(DEV_OVERRIDE) {
   document.body.classList.add('dev-mode');
-  // Dev mode is a SANDBOX for the live day and any FUTURE (Preview) day: force the test seed so it
-  // plays a fixed practice deck on a separate save key. That means dev can't scout the real cards of
-  // today or an upcoming day, and dev chips/mods/spins can't leak into the real save/highscore/history.
-  // Only a STRICTLY-PAST (Archive) backlog day is exempt — its board is already closed, so replaying
-  // its real hands has no live-leaderboard stakes. We set/clear the flag explicitly every load (not
-  // just set-once) so it always matches the current day, regardless of a flag left over from a prior
-  // day. Everything downstream keys off _testActive() (getRngSeed, getStateKey, the save/load guards),
-  // so this one flag flips all of them. The flag is inert once ?dev=true is dropped (_testActive
-  // requires DEV_OVERRIDE|__GAMBDLE_TEST__). Note: getActiveSeed() still honours the backlog seed, so
-  // Dev Stats / the modifier preview reflect the chosen day — only the CARDS are sandboxed.
+  // Dev mode plays a fixed practice deck under its own save. That way it can't reveal today's or a
+  // future day's cards, and dev chips never reach the real save. Past days are exempt because their
+  // leaderboards are closed. The flag is set or cleared on every load so it always matches the
+  // chosen day.
   const _pastArchiveDay = _backlogSeed && _backlogSeed < getDailySeed();
   if (_pastArchiveDay) _ls.removeItem('gambdle_use_test_seed');
   else _ls.setItem('gambdle_use_test_seed', '1');
 }
 
-// ─── MODIFIER RESOLUTION ────────────────────────────────────────────────
-// The full chain is: forcedMod (dev-only) > DAILY_MODIFIERS/DAILY_SEED_OVERRIDES date override >
-// CYCLE_ORDER cycle slot > Player's Choice pick. Live play and the server replay engine used to
-// work this out separately, and drifted once already (the 2026-06-16 incident: a cycle-index
-// mismatch made the server replay the wrong day's mod). Now it's two pure functions,
-// `resolveDayMod` (everything through the cycle slot) and `applyPlayersChoice` (the last step).
-// Splitting it this way exists because the three callers need different points in the chain, not
-// just the final result:
-//   - `pendingPlayersChoice` (below) needs the preset BEFORE the player's choice is applied, to
-//     read its `.choices` list while the day is still uncommitted.
-//   - `getMod` (below) needs the final value: `resolveDayMod` then `applyPlayersChoice(mod, S.pcPick)`.
-//   - `replayDayMods` (engine.js) needs the final value too, but for an explicit past seed and the
-//     recorded pick instead of live state: `resolveDayMod` then `applyPlayersChoice(mod, pcPick)`.
-// All three call through these same two functions, so live and replay can't compute the chain
-// differently again. See also ARCHITECTURE.md "Modifiers" / "Scoring parity".
+// ─── MODIFIER RESOLUTION ────────────────────────────────────────────────────
+// Today's modifier is the first of these that exists: a dev-menu override, a date entry in
+// DAILY_MODIFIERS, then the repeating CYCLE_ORDER list. On a Player's Choice day the player's pick
+// then replaces it.
+//
+// This is split in two because the picker screen needs the day's choices before a pick is made. The
+// game and the server's score check both use these functions, so they always agree on the day's
+// rules.
 
 // A modifier reference is either a PRESET_MODIFIERS key (string) or an inline preset object. This
 // turns either into the preset object (or null), so live play and the server replay normalize a
@@ -357,21 +273,16 @@ function normalizeModRef(ref) {
   return typeof ref === 'string' ? PRESET_MODIFIERS[ref] : ref;
 }
 
-// Step 2 of the chain (see banner above): applies the Player's Choice pick, shared by live play
-// (getMod) and the server replay (replayDayMods). Once a pick is committed on a choices-day, the
-// chosen preset IS the active modifier; any other day (or no pick yet) the preset is unchanged.
+// On a Player's Choice day, swaps in the player's pick. On any other day, or before a pick, returns
+// `mod` unchanged.
 function applyPlayersChoice(mod, pick) {
   return (mod && mod.choices && pick) ? (PRESET_MODIFIERS[pick] || mod) : mod;
 }
 
-// Step 1 of the chain (see banner above): forced > date override > cycle slot. Takes explicit
-// inputs so live (`_activeMod` -> `getMod`) and the server replay (`replayDayMods`, engine.js)
-// always compute the same cycle index. Stops BEFORE the Player's Choice pick is applied (that's
-// `applyPlayersChoice`'s job, called separately by each caller) so `pendingPlayersChoice` can
-// still read the unresolved `.choices` list off the same call. Returns the preset object or null.
-//   seed      calendar seed (YYYYMMDD) selecting a DAILY_MODIFIERS override
-//   dayNum    run day number, indexing the CYCLE_ORDER rotation (modulo kept safe for any integer)
-//   forcedMod dev-only forced ref (live only; never set server-side)
+// Finds the day's modifier, before any Player's Choice pick. Returns the preset, or null.
+//   seed       the date (YYYYMMDD)
+//   dayNum     the day number, used to find the slot in CYCLE_ORDER
+//   forcedMod  dev menu only
 function resolveDayMod(seed, dayNum, forcedMod) {
   const len = CYCLE_ORDER.length;
   const cycled = CYCLE_ORDER[((dayNum - 1) % len + len) % len];
@@ -407,10 +318,9 @@ const RED_S=new Set(['♥','♦']);
 const buildDeck=()=>SUITS.flatMap(s=>RANKS.map(r=>({s,r})));
 // Fisher-Yates shuffle: returns a new shuffled array, leaves the original unchanged.
 function shuffle(d,rng){const a=[...d];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-// Suited Up (uth_suited_conn): build a fresh per-hand deck and force the player's hole cards to a
-// suited connector with the lower card 7+: the seven pairs 7-8, 8-9, 9-10, 10-J, J-Q, Q-K, K-A (Ace
-// high). Returns {hole, dealer, comm}; dealer + community come from the shuffled remainder. Pure in
-// `hr`, so the live deal (uthDeal) and the server replay (_replayUTHHand) build identical hands.
+// Suited Up: a fresh deck where the player's two cards are a suited pair in sequence, 7-8 up to
+// K-A. Dealer and community cards come from what's left. The game and the server's score check both
+// use this.
 const UTH_CONN_LOWS=['7','8','9','10','J','Q','K'], UTH_CONN_NEXT={'7':'8','8':'9','9':'10','10':'J','J':'Q','Q':'K','K':'A'};
 function suitedConnectorDeal(hr){
   const d=shuffle(buildDeck(),hr);
@@ -422,9 +332,8 @@ function suitedConnectorDeal(hr){
 function cVal(r){return 'JQK'.includes(r)?10:r==='A'?11:+r;}
 // Totals a hand; aces start as 11 and are downgraded to 1 one-at-a-time to avoid bust.
 function hVal(cs){let v=0,a=0;for(const c of cs){v+=cVal(c.r);if(c.r==='A')a++;}while(v>21&&a-- >0)v-=10;return v;}
-// hVal + softness (true ⇔ at least one ace still counts as 11) in one pass: the pair a basic-strategy
-// table keys off. Shared so seedcheck.js's strategy layer reads the same total math hVal embodies
-// instead of re-deriving it (they used to be two independent hand-total implementations).
+// Like hVal, but also says whether an ace is still counting as 11 (a "soft" hand). Used by
+// seedcheck.js.
 function hValSoft(cs){let v=0,a=0;for(const c of cs){v+=cVal(c.r);if(c.r==='A')a++;}while(v>21&&a>0){v-=10;a--;}return{total:v,soft:a>0};}
 // Returns "8 / 18" for soft hands (ace still counted as 11), or a plain number string.
 function hValDisplay(cs){
@@ -451,9 +360,8 @@ const CHIP_TIERS=[
 // Always returns a tier: fallback to the last entry so NaN/negative chips never return undefined.
 function getTier(chips){return CHIP_TIERS.find(t=>chips>=t.min)||CHIP_TIERS[CHIP_TIERS.length-1];}
 
-// Lifetime-net tier ladder for the Player Profile title. Deliberately separate from
-// the daily CHIP_TIERS: lifetime net compounds across days (and can go negative), so
-// the breakpoints are an order of magnitude larger and no title is shared.
+// Titles for the Player Profile, based on chips won or lost over all days. Kept apart from
+// CHIP_TIERS because these totals get much bigger and can be negative.
 const NET_TIERS=[
   {min:250000,   emoji:'👑', label:'House Legend'},
   {min:100000,   emoji:'💰', label:'Mogul'},
@@ -472,17 +380,17 @@ let S={
   bjHand:0, bjPhase:'bet', bjBet:0,
   bjPlayer:[], bjDealer:[], bjResult:null,
   bjHistory:[], bjIdx:0,
-  bjDeck2:null, bjDeck2Idx:0, bjCandidates:null,  // Double Vision (bj_two_hands): a fresh per-hand deck + its cursor, and the two candidate hands during the 'pick' phase
+  bjDeck2:null, bjDeck2Idx:0, bjCandidates:null,  // Double Vision: this hand's own deck, the next card's position, and the two hands to choose from
   bjSplit:false, bjSplitHands:[], bjSplitActive:0, bjSplitBets:[], bjSplitResults:[], bjSplitDone:[], bjDoubled:false, bjSplitDoubled:[],
   bjAnimFrom:0, bjDealerAnimFrom:0, bjSplitAnimFrom:[], bjDealerReveal:false, bjCelebrating:false,
-  bjActed:false,    // player finished acting on the current (sub-)hand (stood/doubled): lets a refresh resume the dealer's turn
+  bjActed:false,    // the player stood or doubled, so a refresh goes to the dealer's turn
 
   pkHand:0, pkPhase:'bet', pkBet:0,
   pkCards:[], pkHeld:new Set(), pkFinal:[], pkHistory:[], pkRevealStep:0,
   uthHand:0, uthPhase:'bet', uthAnte:0, uthRaise:0, uthRaiseMult:0,
   uthRaised:false, uthFolded:false,
   uthHole:[], uthDealer:[], uthComm:[],
-  uthPrivate:null,  // Sixth Sense (uth_sixth_card): the player-only 6th community card; dealt at deal, shown from the turn
+  uthPrivate:null,  // Sixth Sense: the player's private card, shown from the turn
   uthRevealComm:0, uthPrevRevealComm:0, uthHistory:[],
   ladPhase:'bet',   // The Ladder: 'bet' | 'climb' | 'done'
   ladBet:0, ladFree:false,
@@ -493,18 +401,18 @@ let S={
   rSpin:null,       // the winning number (set at spin time, null until first spin)
   rSpin2:null,      // second winning number for the Double Ball modifier (r_double_ball)
   rReSpun:false,    // true once the player uses their free re-spin (r_respin modifier)
-  rSpinAcq:null,    // {words, fromServer, verified} tag for the current round's acquired randomness (roulette.js _acquireSpin): null until fetched, cleared each new spin so a re-spin re-acquires
+  rSpinAcq:null,    // this spin's random numbers and whether they came from the server; null until they arrive
   rUnverified:false,// spin fell back to a local draw (server unreachable): derived from rSpinAcq.verified; submission carries the flag
   tx:[],            // append-only transcript of replay-relevant decisions (see txLog)
   timeTravelUsed:false, // whether the one-time daily UTH re-deal (uth_time_travel) has been used
   uthRedealPtr:27,  // next index into DEAL.uthDeck's unused tail (cards 27+) for Time Travel re-deals
   forcedMod: null,  // dev override: set by devApplyMod(), cleared on next loadState()
   peeksUsed: 0,     // count of daily dealer peeks consumed (limit = the peek modifier's value)
-  peekAt: null,     // {game, hand} the most recent peek was used on: reveal only shows there, not on later hands/games
+  peekAt: null,     // {game, hand} of the last peek, so only that hand shows the card
   borrowUsed: false,        // true once the daily borrow option has been taken or declined
   borrowAmount: 0,          // actual chips borrowed (may exceed BORROW_AMOUNT under min_chips modifier)
   borrowReturnScreen: null, // screen to navigate to after borrowing chips
-  debtApplied: 0,           // prior-day borrow debt deducted from today's starting stack at load; recalcChips subtracts it so the results recompute can't hand the loan back
+  debtApplied: 0,           // yesterday's loan, taken off today's starting chips
   pcPick: null,             // Player's Choice: the chosen modifier key once committed (null until picked)
 };
 
@@ -513,11 +421,9 @@ function _canShowBorrow() {
   return !S.borrowUsed && S.rResult === null;
 }
 
-// Chips to loan: always at least BORROW_AMOUNT, bumped up so the returning player can actually bet
-// in every slot still ahead of them. The min_chips floor alone is not enough: UTH caps the ante at
-// 2/3 of the stack (keeping a 1× raise in hand), so a loan of exactly the floor lands on a Hold'em
-// bet screen with no legal bet. minStakeFor (bet.js) inverts each slot's cap; the loan takes the
-// strictest of them, so a 100-floor day loans 150 rather than 100.
+// How much to lend a busted player: at least BORROW_AMOUNT, and enough to bet in every game still
+// ahead. Hold'em only allows 2/3 of the stack as a bet, so on a day with a 100 minimum the loan is
+// 150.
 function _effectiveBorrowAmount() {
   const minC = getMod('min_chips') || 0;
   const perSlot = [GAME1, GAME2, 'roulette'].map(g => minStakeFor(g, minC));
@@ -531,10 +437,9 @@ function isChipBusted() {
   return minC > 0 && S.chips < minC;
 }
 
-// Pure win multiplier: the only place the doubling rule lives, shared by the live games (via
-// winMult, below) and the replay Engine. `mod` is a key-to-value accessor (getMod live, _engMod in
-// replay); `chips` is the live balance at the moment of resolution. Returns 2 when all_in_or_skip
-// is active, or while comeback is active and the stack is under 1000, else 1.
+// The win multiplier: 2 on All In or Skip days, 2 on Comeback days while under 1000 chips,
+// otherwise 1. `mod` looks up a modifier value. The game and the server's score check both use
+// this.
 function winMultFor(mod, chips){
   if(mod('all_in_or_skip'))return 2;
   if(mod('comeback')&&chips<1000)return 2;
@@ -543,13 +448,9 @@ function winMultFor(mod, chips){
 // Live win multiplier: winMultFor read through getMod against the live S.chips.
 function winMult(){ return winMultFor(getMod, S.chips); }
 
-// ─── CHIP ACCOUNTING ───────────────────────────────────────────────────────
-// Single chokepoint for every chip-balance change. Every game routes winnings,
-// refunds and stakes through these instead of touching S.chips directly, so the
-// running total can't drift, go negative, or pick up fractional chips (odd-bet
-// payouts are rounded here rather than ad hoc at each call site). In dev mode each
-// delta is logged with a reason, making chip-accounting bugs easy to trace.
-// `reason` is a short tag (e.g. 'bj-win', 'roulette-bet') for that dev log only.
+// ─── CHIP ACCOUNTING ────────────────────────────────────────────────────────
+// Every change to the player's chips goes through credit() or debit(). They round to whole chips
+// and never go below 0. `reason` only shows up in the dev-mode console log.
 function credit(n, reason){
   S.chips += Math.round(n);
   if(DEV_OVERRIDE) console.log(`[chips] +${Math.round(n)} (${reason||'?'}) → ${S.chips}`);
@@ -559,18 +460,11 @@ function debit(n, reason){
   if(DEV_OVERRIDE) console.log(`[chips] -${Math.round(n)} (${reason||'?'}) → ${S.chips}`);
 }
 
-// An Accountant is the chip-accounting interface the per-game award helpers settle through, so the
-// SAME credit-from-result mapping runs live and in the replay Engine. Two adapters satisfy it:
-// liveAcct (below) writes S.chips through the credit/debit chokepoint; the Engine's _engAcct
-// (engine.js) is a headless in-memory tally. Both round every delta (Math.round) and floor a debit
-// at 0: a third adapter must keep that rule or live/replay parity breaks.
-// Shape: { chips: number, credit(n, reason?), debit(n, reason?) }.
+// A payout can be applied to the real game (liveAcct below) or to the server's score check
+// (_engAcct in engine.js). Both offer { chips, credit, debit }, and both must round the same way or
+// the scores won't match.
 
-// Live accountant adapter: an Accountant backed by S.chips through the credit/debit chokepoint. The
-// per-game settlement is expressed as a pure Ledger (built by the *Award helpers) and applied through
-// this adapter by applyLedger, so the SAME credit sequence runs live here and headless in the replay
-// Engine (which passes its own in-memory adapter). Two adapters, one shared mapping.
-// Returns an Accountant.
+// Applies payouts to the player's real chips.
 function liveAcct(){
   return {
     get chips(){ return S.chips; },
@@ -579,13 +473,9 @@ function liveAcct(){
   };
 }
 
-// Apply a settlement Ledger through an Accountant: the ONE place a settled play-unit's payout touches
-// chips. A Ledger is the pure data form of "what to credit/debit": an ordered list of {op, n, reason}
-// (op 'credit'|'debit'). Each *Award helper RETURNS one instead of calling the accountant itself, so
-// the credit sequence becomes inspectable, unit-testable data. Order and grouping matter: credit()/
-// debit() round every call independently, so summing or reordering entries would change the result.
-// applyLedger therefore replays them verbatim, in order. Live and replay build the identical Ledger
-// and apply it here, so the two paths can't drift.
+// Applies a list of payouts in order. Each game returns its payouts as a list of {op, n, reason},
+// so the real game and the server's score check pay out identically. Don't merge entries: each one
+// is rounded separately.
 function applyLedger(acct, ledger){
   for(const e of ledger){
     if(e.op==='debit') acct.debit(e.n, e.reason);
@@ -593,30 +483,18 @@ function applyLedger(acct, ledger){
   }
 }
 
-// ─── LEDGER ENTRY GRAMMAR (catches typos in the *Award builders) ─────────────
-// Same strict-mode shape as record.js's TX_SHAPE/ROUND_DETAIL_KEYS checks, but reimplemented here (not
-// imported) because record.js is DOM-facing and excluded from the replay engine bundle
-// (tests/harness/build-engine-bundle.js EXCLUDE), while core.js, and therefore this file, IS bundled. The
-// detector below deliberately mirrors record.js's `_strictRounds` rather than sharing it.
-// Bundle-safe: the engine bundle's STUB preamble defines a plain `window = { location: {search:''} }`,
-// so `window.__GAMBDLE_TEST__` reads as undefined (never throws) and DEV_OVERRIDE resolves to its
-// normal `null` production default under `new Function`. No ReferenceError in Deno, no behavior
-// change live.
+// ─── PAYOUT ENTRIES ─────────────────────────────────────────────────────────
+// Mistakes in a payout entry throw an error in dev mode and tests only, never for players.
+// record.js has the same check, but it can't be shared because record.js isn't part of the server
+// bundle.
 const _ledgerStrict = () => !!DEV_OVERRIDE || !!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__);
-// The full reason vocabulary every *Award builder is allowed to emit (grepped from bjAward/
-// bjAwardSplit in bj.js, uthAward in uth.js, rouletteAward in roulette.js, ladderAward in ladder.js,
-// the only applyLedger feeders). Adding a new award reason means adding it here first, or ledgerEntry
-// throws in strict mode the moment the typo'd/new string is built.
+// Every reason a payout may use. Add new ones here first, or ledgerEntry throws in dev mode.
 const LEDGER_REASONS = new Set([
   'bj-blackjack', 'bj-win', 'bj-push', 'bj-split-win', 'bj-split-push',
   'uth-play', 'uth-ante', 'uth-ante-push', 'uth-blind', 'uth-push',
   'roulette', 'ladder',
 ]);
-// Validating factory for one Ledger entry: the *Award builders call this instead of hand-writing
-// {op,n,reason} literals, so a typo'd op, a non-finite/negative n, or an undeclared reason blows up
-// loudly at build time (strict mode only: dev/test, see _ledgerStrict). Prod builds skip the checks
-// entirely (perf, no throw risk for players); the returned shape is byte-identical either way, so
-// live/replay parity (ledger outputs feed straight into applyLedger) is untouched.
+// Builds one payout entry, checking it for typos in dev mode and tests.
 function ledgerEntry(op, n, reason){
   if(_ledgerStrict()){
     if(op!=='credit' && op!=='debit') throw new Error(`ledgerEntry: op must be 'credit'|'debit', got '${op}'`);
@@ -625,22 +503,14 @@ function ledgerEntry(op, n, reason){
   }
   return {op, n, reason};
 }
-// Thin credit/debit wrappers over ledgerEntry: read at each *Award call site as "credit this much,
-// for this reason" rather than a bare op string. Named `mkCredit`/`mkDebit` (not `credit`/`debit`) to
-// stay distinct from the chip-accounting chokepoint above, which these do NOT call: they only build
-// the data an Accountant later applies via applyLedger.
+// Shorthand for building payout entries. Unlike credit() and debit(), these don't change any chips.
 const mkCredit = (n, reason) => ledgerEntry('credit', n, reason);
 const mkDebit  = (n, reason) => ledgerEntry('debit', n, reason);
 
-// Apply `fn` to S, then saveState() exactly once on exit, even if `fn` returns early or throws (the
-// save still fires, matching "save what we have"). Returns `fn`'s value so callers can
-// `return mutate(...)`. Reads stay direct (S.x); only writes route here so the save can't be
-// forgotten: the #1 hard rule ("saveState() after any mutation to S") exists because skipping this
-// wrapper is how that rule gets broken. Single-purpose: it does NOT render() (a flow concern,
-// forbidden mid-hand). `s` IS the live S (same object), so there's no copy/proxy and zero overhead.
+// Changes S and then saves, even if `fn` returns early or throws. Use this for every change to S so
+// the save can't be forgotten. It doesn't redraw the screen. For async work, await first and then
+// call mutate().
 //   mutate(s => { s.bjPhase = 'play'; });
-//   const pot = mutate(s => { s.ladRung++; return ladPotAt(s.ladBet, s.ladRung); });
-// Async: await OUTSIDE, then mutate() the settled values so the save fires after the state is final.
 function mutate(fn){
   try { return fn(S); }
   finally { saveState(); }
@@ -666,9 +536,8 @@ function saveState() {
       ]) if (S.chips >= min && !getPref(key)) { setPref(key, true); unlockMsg = txt; }
       if (unlockMsg) setTimeout(()=>toast(unlockMsg), 1200);
     }
-    // Only unreadable JSON starts a fresh history (restoreHistory in flow.js refills it from the
-    // server on the next load). A failed write, e.g. storage full, leaves the existing history
-    // alone: overwriting it with a one-day copy is what silently reset long streaks.
+    // Only start a new history if the saved one can't be read. If saving fails, e.g. storage is
+    // full, keep the old one. Overwriting it with just today is what used to wipe long streaks.
     let history;
     try { history = JSON.parse(_ls.getItem('gambdle_history') || '{}') || {}; } catch (_e) { history = {}; }
     history[getDailySeed()] = S.chips;
@@ -681,9 +550,7 @@ function loadState() {
   const saved = _ls.getItem(getStateKey());
   let parsed = null;
   if (saved) {
-    // A corrupt value (truncated by storage-quota pressure, an interrupted write) must not crash
-    // the boot path: JSON.parse would throw an uncaught SyntaxError and leave a blank screen with
-    // no way to recover. Treat unparseable saves as "no save": start the day fresh.
+    // If the save is damaged, start the day fresh. Otherwise the error would leave a blank page.
     try { parsed = JSON.parse(saved); } catch (e) { parsed = null; }
   }
   if (parsed) {
@@ -698,10 +565,8 @@ function loadState() {
     const _noProg = !S.bjHistory.length && !S.uthHistory.length && !S.pkHistory.length
                  && S.rResult === null && S.bjBet === 0 && S.uthAnte === 0 && S.pkBet === 0 && !S.rBets.length;
     if (_noProg) S.chips = Math.max(0, START_CHIPS - (S.debtApplied || 0));
-    // Guard: for completed runs, recompute chips from recorded history so stale saves can't inflate scores.
-    // Fall back to the saved value if the calculation is non-finite (corrupted history entries).
-    // Borrowed chips count as part of the effective starting stack for this calculation.
-    // Skipped in dev mode so chips added via the dev menu aren't recomputed away.
+    // On a finished run, work the chips out again from the recorded results so an old or edited
+    // save can't show a wrong score. Skipped in dev mode, where chips can be added by hand.
     if (S.screen === 'results' && !DEV_OVERRIDE) {
       const _calc = recalcChips();
       // Clamp at 0: a chip balance can never be negative (debit() floors at 0), so a sub-zero recalc
@@ -724,9 +589,8 @@ function loadState() {
             if (debt.targetSeed === getDailySeed()) {
               // Clamp at 0 so a corrupted/oversized debt can't seed the day with a negative balance.
               S.chips = Math.max(0, START_CHIPS - debt.amount);
-              // Remember the deduction in the run state and the Transcript: recalcChips and the
-              // server replay both rebuild the score from START_CHIPS, so without these the results
-              // recompute would quietly hand the loan back (busted players ended on 50, not 0).
+              // Remember that the loan was taken off. The score is worked out again from 1000 chips
+              // at the end, so without this the player would get the loan back.
               S.debtApplied = debt.amount;
               tx('sys', 'debt', { amt: debt.amount });
             }

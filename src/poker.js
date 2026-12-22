@@ -1,10 +1,7 @@
-// ─── 5 CARD POKER (grep the function name; line numbers drift) ─────────────
-// The partially-built five-card draw game (keyed 'poker', state on S.pk*). Distinct from UTH.
-// It has its own Game-registry slots, like every other game, and shares only the seeded
-// DEAL.pokerDecks and the rankPoker evaluator (exported from uth.js, where UTH's bestOf7 also
-// uses it). Not yet on the leaderboard and not replayed server-side (the Engine stubs 'pk'
-// events to a 0 net); see .claude/ARCHITECTURE.md.
-//   pkSkip · pkDeal · toggleHold · pkDraw · screenPoker · GAMES.poker.{reset,screen,resume,nextHand}
+// ─── 5 CARD POKER ───────────────────────────────────────────────────────────
+// Unfinished five-card draw game, separate from Hold'em. It can be picked from the dev menu but
+// isn't on the leaderboard, and the server doesn't check its scores. Hands are ranked by
+// poker-eval.js. See .claude/ARCHITECTURE.md.
 
 // Skip the current poker hand (all_in_or_skip modifier). Records delta 0 and advances.
 function pkSkip(){ tx('pk','skip'); _skipHand('poker',{bet:0,result:'skip',pts:0,delta:0}); }
@@ -39,23 +36,20 @@ function toggleHold(i){
     if(status)status.textContent=`Tap cards to hold · ${S.pkHeld.size} held · ${5-S.pkHeld.size} replaced`;
   }, {noAnim:true});
 }
-// Rank result + bet + win-multiplier in, {result, delta} out. Takes no S or DOM and does no
-// crediting itself, same shape as resolveBJHand/resolveUTH. 5-Card Draw is jacks-or-better:
-// a paying rank returns bet·payout·wm profit, anything else loses the already-debited stake (no push).
+// Works out the result of a hand. A pair of jacks or better pays, anything else loses the bet.
+// There is no push. Changes nothing outside itself.
 function resolvePoker(rank, bet, wm){
   const delta = rank.p>0 ? bet*rank.p*wm : -bet;
   return { result: rank.n, delta };
 }
-// Credits a win through an Accountant (liveAcct live) instead of calling credit() directly, so
-// poker settles the same way every other game does. Stake was already debited at deal, so a
-// win returns stake + profit and a loss credits nothing.
+// The payout for a hand. The bet was taken at the deal, so a win returns the bet plus profit and a
+// loss returns nothing.
 function pkAward(acct, bet, delta){ if(delta>0) acct.credit(bet+delta,'pk-win'); }
 
 // Discard unheld cards and draw new ones, then calculate final rank.
 function pkDraw(){
-  // Guards against running draw/settle twice (see _resolveRoulette for the same pattern): a
-  // double-tap on "Draw Cards" must not credit the payout or push a history entry twice. Only
-  // runs from the 'hold' phase and flips to 'draw' below, so a duplicate call bails here.
+  // Only settle a hand once. A double tap on "Draw Cards" could get here twice and pay the player
+  // twice.
   if(S.pkPhase!=='hold')return;
   tx('pk','draw',{held:[...S.pkHeld].sort((a,b)=>a-b)});
   const draw=DEAL.pokerDecks[S.pkHand].slice(5);let di=0;
@@ -67,8 +61,7 @@ function pkDraw(){
   const replaceIdxs=[0,1,2,3,4].filter(i=>!S.pkHeld.has(i));
   S.pkRevealStep=0;S.pkPhase='draw';
   _noAnim=true;render();updateChipDisplay();
-  // Reveals replaced cards one at a time through the shared scheduler: each card flips at
-  // 300 + k*650ms, and the result panel follows 900ms after the last one.
+  // Turns over the replaced cards one at a time, then shows the result.
   const steps=replaceIdxs.map((_,k)=>({at:300+k*650,do:()=>{S.pkRevealStep++;_noAnim=true;render();sndCard(50);}}));
   const base=300+replaceIdxs.length*650;
   if(delta>0)steps.push({at:base+200,do:sndBigWin});
@@ -77,7 +70,7 @@ function pkDraw(){
 }
 // reset(reason) follows core.js's reset contract: called with 'hand-advance' or 'borrow-prep'
 // today, both of which clear the same fields, so the reason isn't branched on here.
-GAMES.poker.reset = (reason) => { S.pkBet=0; S.pkPhase='bet'; }; GAMES.poker.screen = screenPoker; GAMES.poker.nextHand = () => _nextHand(GAMES.poker.reset); // registers this game's functions into the Game registry (core.js loads first)
+GAMES.poker.reset = (reason) => { S.pkBet=0; S.pkPhase='bet'; }; GAMES.poker.screen = screenPoker; GAMES.poker.nextHand = () => _nextHand(GAMES.poker.reset); // connect to the shared code (see GAMES in core.js)
 // Refresh landed mid-draw: bump the hand counter and show the result panel.
 GAMES.poker.resume = function(){
   if(S.pkPhase!=='draw') return;
@@ -108,7 +101,7 @@ function screenPoker(){
     const held=S.pkHeld;
     return `${hdr('5 Card Poker · Hand '+(S.pkHand+1)+' of 3')}
     <div class="panel">
-      <div class="pk-hold-status" style="text-align:center;font-size:.82rem;color:var(--shadow);margin-bottom:10px">Tap cards to hold · ${held.size} held · ${5-held.size} replaced</div>
+      <div class="pk-hold-status" style="text-align:center;font-size:.82rem;color:var(--cream);opacity:.8;margin-bottom:10px">Tap cards to hold · ${held.size} held · ${5-held.size} replaced</div>
       <div style="display:flex;gap:6px;justify-content:center;margin-bottom:8px">
         ${S.pkCards.map((c,i)=>{const h=held.has(i);return`<div id="${DOM.pkHoldWrap}${i}" class="hold-wrap" onclick="toggleHold(${i})">
           ${cardHTML(c,'md',`transition:transform .2s,box-shadow .2s;transform:${h?'translateY(-10px)':'translateY(0)'};box-shadow:${h?'0 8px 20px rgba(196,147,58,.5),0 0 0 2px var(--gold)':'2px 3px 10px rgba(0,0,0,.5),0 0 0 2px rgba(196,48,48,.65)'}`,0.04+i*0.06)}
@@ -123,7 +116,7 @@ function screenPoker(){
     const newestPos=S.pkRevealStep-1;
     return `${hdr('5 Card Poker · Hand '+(S.pkHand+1)+' of 3')}
     <div class="panel">
-      <div style="text-align:center;font-size:.82rem;color:var(--shadow);margin-bottom:10px">Drawing replacements…</div>
+      <div style="text-align:center;font-size:.82rem;color:var(--cream);opacity:.8;margin-bottom:10px">Drawing replacements…</div>
       <div style="display:flex;gap:6px;justify-content:center;margin-bottom:8px">
         ${[0,1,2,3,4].map(i=>{
           const h=S.pkHeld.has(i);
@@ -148,8 +141,8 @@ function screenPoker(){
     ${gameDots(S.pkHistory,S.pkHand,S.pkPhase)}
     <div class="divider"></div>
     <div class="result-head">
-      <div class="result-hl" style="color:${col(h.delta)}">${h.delta>0?'You Win!':h.delta<0?'You Lose!':'Push'}</div>
-      <div class="result-sub" style="color:${col(h.delta)}">${csign(h.delta)} chips</div>
+      <div class="result-hl" style="color:${colFelt(h.delta)}">${h.delta>0?'You Win!':h.delta<0?'You Lose!':'Push'}</div>
+      <div class="result-sub" style="color:${colFelt(h.delta)}">${csign(h.delta)} chips</div>
     </div>
     <div style="font-family:var(--btn-f);font-size:1.1rem;color:var(--gold);margin-bottom:2px">${res.n}</div>
     <div class="sec sec-sm">Your Hand</div>

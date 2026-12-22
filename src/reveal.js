@@ -1,25 +1,16 @@
-// ─── REVEAL / SETTLE SCHEDULER ───────────────────────────────────────────────
-// Shared scheduler for staggered reveal animations (card swaps, sounds, dealer reveals) used by
-// every game, so each one doesn't hand-roll its own setTimeout chain, finish guard, and refresh-resume
-// math. Touches no DOM, no game state, no rng · a caller declares WHAT happens WHEN (a list of
-// {at, do} steps plus an onFinish); this handles the stagger, firing onFinish exactly once (even if
-// triggered twice), an optional absolute ceiling backstop, and resuming after a refresh (skip steps
-// already shown, fire the rest from an elapsed offset). Step bodies themselves (card swaps, sounds,
-// render calls) stay in the game files; only the timing/finish/resume logic lives here.
+// ─── TIMED REVEALS ──────────────────────────────────────────────────────────
+// Runs a list of steps at set times, such as turning cards over one by one, then finishes exactly
+// once.
 //
-// spec: {
-//   steps:    [{ at:<ms>, do:<fn> }],   // fired in `at` order from sequence start; each `do` runs once
-//   onFinish: <fn>,                      // fired EXACTLY once (at finishAt, or via the ceiling / handle.finish())
-//   finishAt: <ms>,                      // undefined → end of the last step · null → no time-based finish
-//                                        //   (event-driven only, e.g. roulette's audio/RAF) · number → that time
-//   ceilingMs:<ms>,                      // optional absolute backstop that also triggers onFinish once
-//   from:     <ms>,                      // resume offset: steps with at < from are skipped, the rest fire at (at - from)
-//   signal:   <fn()=>bool>,              // optional "still valid?" guard, re-checked before each step + the finish;
-//                                        //   false aborts that step / the finish silently (covers stale post-nav timers)
-// }
-// returns { cancel(), finish() }:
-//   cancel(): clears every pending timer plus the ceiling and blocks any later finish.
-//   finish(): triggers onFinish early, once (roulette calls this when audio/RAF completes).
+//   steps      [{ at: ms, do: function }]
+//   onFinish   runs once at the end
+//   finishAt   when to finish. Leave out to finish after the last step. null means wait for
+//              finish() or the time limit.
+//   ceilingMs  time limit: finish by then whatever happens
+//   from       start partway through, after a refresh. Earlier steps are skipped.
+//   signal     checked before each step and the finish. If it returns false, that one is skipped.
+//
+// Returns { cancel(), finish() }. cancel() stops everything, and finish() ends it early.
 function runReveal(spec){
   const from = spec.from || 0;
   const steps = (spec.steps || []).slice().sort((a, b) => a.at - b.at);

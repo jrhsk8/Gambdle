@@ -1,18 +1,7 @@
-// ─── DOM IDS ──────────────────────────────────────────────────────────────────
-// One place holding the element IDs that a render function writes into its HTML
-// and that another function later reads back with getElementById (or patchEl /
-// patchOrRender / patchZones / patchGroup) to update the DOM mid-hand. Rename an
-// ID here and both the render site and every place that patches it stay in sync.
-// Covers the game-screen mid-hand updates (bj/uth/poker/roulette/ladder) plus
-// the shared bet/header controls (ui.js) and the chip badge (flow.js); IDs that
-// only exist as a CSS/structure hook, and are never looked up by ID, stay inline
-// in their HTML instead of being added here. Class/attribute selectors like
-// .r-sel, .chbtn, [data-idx] are deliberately not here either: styles.css
-// references those directly, so a JS-only list here couldn't keep them synced.
-//
-// The DOM is only touched at render/update time; the replay engine never reads
-// or writes it, so this file is left out of the engine bundle. Loads right
-// after record.js.
+// ─── ELEMENT IDS ────────────────────────────────────────────────────────────
+// IDs of elements that get updated during a hand. The code that draws an element and the code that
+// updates it both use these names, so renaming one here changes both. IDs used only for styling
+// stay in the HTML.
 const DOM = Object.freeze({
   // Shared bet / header controls (ui.js render → patchBetUI / flow.js)
   dealBtn:          'db',           // primary action button on every bet screen (Deal · Climb · Final Spin)

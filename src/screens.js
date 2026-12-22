@@ -1,16 +1,13 @@
-// The screens around the games: intro, borrow, Player's Choice picker, and the
-// results screen with its leaderboard submission/fetch and score charts. The
-// game screens themselves live in bj.js / uth.js / roulette.js; navigation and
-// render() live in flow.js.
+// The screens around the games: intro, borrow, Player's Choice and results, including score
+// submission, ranking and the score chart.
 
 // ─── META SCREENS ───────────────────────────────────────────────────────────
 
 // ─── SCREEN RENDERING ────────────────────────────────────────────────────
 
 function screenIntro(){
-  // Three groups (title · call-to-action · program). The panel distributes them with
-  // space-between, so on slack layouts (desktop, tall phones) they spread across the
-  // felt with breathing room, while within each group the spacing stays tight.
+  // Three groups: title, start button, and today's games. Spare space goes between the groups, not
+  // inside them.
   return `${hdr('New Game')}
   <div class="panel intro-panel">
     <div class="intro-body">
@@ -31,11 +28,8 @@ function screenIntro(){
   </div>`;
 }
 
-// One line in a "game manifest" list: an icon + label, and (when `net` is passed) a delta-colored
-// chip value flush right. Intro's upcoming-games list uses the icon-only form; the results screen's
-// per-game breakdown passes `net` for the colored value. The two forms render structurally
-// different rows (icon+name vs label+net); layout tests measure both screens at 8 sizes, so the
-// markup for each form must stay exact.
+// One row in a list of games. With `net` it shows the game's chip change on the right (results
+// screen). Without it, just an icon and name (intro screen).
 function gameManifestRow(iconHtml, label, net) {
   if (net === undefined) {
     return `
@@ -78,8 +72,8 @@ function screenBorrow(){
   return`${hdr('Busted!')}
   <div class="panel borrow-panel" style="text-align:center">
     <div class="borrow-ico" style="font-size:2.5rem;margin:10px 0 4px;color:var(--gold-hi)">${icon('coins',{fill:true})}</div>
-    <div class="result-hl" style="color:var(--lose)">You're broke!</div>
-    <div class="result-sub borrow-rem" style="color:var(--lose)">0 chips remaining</div>
+    <div class="result-hl" style="color:var(--lose-felt)">You're broke!</div>
+    <div class="result-sub borrow-rem" style="color:var(--lose-felt)">0 chips remaining</div>
     <div class="divider" style="margin:10px 0"></div>
     <div style="font-size:1.2rem;color:var(--cream);padding:0 8px 12px;line-height:1.55">
       Borrow <b style="color:var(--gold-hi)">${amtTxt} ${chipW}</b>${minNote} to keep playing.<br>
@@ -134,8 +128,7 @@ function screenChoice(){
   </div>`;
 }
 
-// Commits the player's pick and starts the run. Instant-commit: one tap locks it for the day.
-// Persists the pick and navigation state, then plays the "allin" sound and redraws.
+// Locks in the player's pick for the day and starts the first game.
 function pickModifier(key){
   const choices = pendingPlayersChoice();
   if(!choices || !choices.some(c=>c.key===key)) return; // only a currently-offered choice is valid
@@ -157,7 +150,7 @@ function screenResults(){
 
   const chartHtml = `
     <div id="dist-title" class="sec" style="margin-top:6px;margin-bottom:4px">Score Distribution</div>
-    <div id="dist-chart" class="dist-wrap"><div style="color:var(--shadow);font-size:0.9rem;padding:12px 0;text-align:center">Loading…</div></div>`;
+    <div id="dist-chart" class="dist-wrap"><div style="color:var(--cream);font-size:0.9rem;padding:12px 0;text-align:center">Loading…</div></div>`;
 
   const high = parseInt(_ls.getItem('gambdle_highscore') || '0');
   const {emoji,label}=getTier(S.chips);const tier=`${emoji} ${label}`;
@@ -195,14 +188,12 @@ function screenResults(){
   </div>`;
 }
 
-// ─── RESULTS METRICS (fetch → cache → paint) ─────────────────────────────
-// The results screen carries two async metrics (leaderboard ranking, score distribution): each
-// resolves once per seed and re-paints on every results draw thereafter. resultsMetric() is the
-// shared lifecycle: fetch(seed) does the I/O and returns the cache payload (or null/undefined on
-// failure, leaving the cache empty so a later re-render retries); paint(cache) is pure DOM, called
-// only when elId is present on screen (so navigating away mid-fetch can't paint into a stale node).
-// ensure() is the render()-facing entry (fetch-if-stale-then-paint); repaint() is the cache-hit-only
-// path, exposed for symmetry but currently unused outside ensure().
+// ─── RESULTS METRICS ────────────────────────────────────────────────────────
+// The ranking and the score chart are loaded once per day, then redrawn from memory each time the
+// results screen is drawn.
+//   fetch(seed)   loads the data. Returning null means it failed, so the next draw tries again.
+//   paint(cache)  draws it, if elId is still on screen.
+// Call ensure() to load if needed and then draw.
 function resultsMetric({ fetch, paint, elId }) {
   let cache = null;
   function repaint() {
@@ -222,20 +213,16 @@ function resultsMetric({ fetch, paint, elId }) {
   return { ensure, repaint };
 }
 
-// Submits the score to Supabase once per day per device (side-effecting; not itself a metric),
-// then resolves the leaderboard metric for the day. render() calls submitAndFetchLeaderboard() on
-// every results draw: the submit is guarded to run at most once, and the ranking fetch runs once
-// per seed via _lbMetric: a re-render is a cache hit that just repaints (so a redraw keeps the
-// rank instead of dropping back to "Loading…").
+// Submits today's score, then loads the ranking. Runs every time the results screen is drawn, but a
+// score that already went through is never sent again.
 async function submitAndFetchLeaderboard() {
   if (!sbConfigured()) return;
   const seed = getActiveSeed();
   const subKey = `gambdle_submitted_${seed}`;
 
   if (!_backlogSeed && !_ls.getItem(subKey) && !DEV_OVERRIDE && !_testActive()) {
-    // The transcript (S.tx) is stored server-side for auditing and, in integrity Phase 2, replayed
-    // to recompute the score. unverifiedSpin marks a run whose spin fell back to a local draw.
-    // 409 = this device already has a row for today (DB-level dedup): treat as submitted.
+    // The server replays S.tx to check the score. A 409 reply means this device already has a score
+    // for today, so that counts as sent.
     const res = await sbFetch('/functions/v1/submit-score', {
       method: 'POST',
       body: {
@@ -319,13 +306,9 @@ function _showHistoryChart(el) {
   el.innerHTML = `<div class="dist-bars">${bars}</div>`;
 }
 
-// Resolves the score-distribution chart data once per seed via the shared resultsMetric lifecycle
-// (cached so a re-render repaints without re-fetching). Outcomes preserved exactly: a network error
-// / timeout falls back to the local history chart; a server error or empty set hides the chart; a
-// thin field (< 10 plays) also shows history; a full field renders the live distribution. Every
-// outcome caches a mode (never null), so this metric's fetch always resolves on the first try.
-// Function declaration on purpose: a top-level const never becomes a window global, and the
-// boot-surface check (game-shell test) + flow.js reach this by its global name.
+// Loads the score chart. If the request fails, or fewer than 10 people have played, it shows the
+// player's own past days. If the server returns an error or nothing, the chart is hidden. This must
+// stay a `function` so other files can find it by name.
 function fetchScoreDistribution(){ return _distMetric.ensure(); } // { mode:'dist'|'history'|'hide', counts? }
 const _distMetric = resultsMetric({
   elId: 'dist-chart',
@@ -351,12 +334,11 @@ const _distMetric = resultsMetric({
   },
 });
 
-// Builds the 7-bucket score-distribution chart (bars + counts + bucket labels + the You line/label)
-// into `el` for the given per-bucket `counts`. Split out from fetchScoreDistribution so it can be
-// rendered synchronously in tests (the fetch can't run offline). Uses S.chips for the You marker.
+// Draws the score chart: seven bars, their counts and labels, and the "You" line.
 function _renderScoreDist(el, counts) {
   const sorted = [...counts].sort((a, b) => b - a);
-  // Sqrt scaling when the tallest bucket is 3× the second-tallest, so one outlier doesn't flatten all other bars.
+  // If the tallest bar is more than 3 times the next one, use square roots so the others don't look
+  // flat.
   const useLog = sorted[0] > 0 && sorted[1] > 0 && sorted[0] / sorted[1] > 3;
   const scaled = counts.map(c => useLog ? Math.sqrt(c) : c);
   const maxScaled = Math.max(...scaled, 1);
@@ -366,10 +348,8 @@ function _renderScoreDist(el, counts) {
   const [bLo, bHi] = bucketBounds[playerBucket];
   const posWithin = Math.min(Math.max((S.chips - bLo) / (bHi - bLo), 0), 1);
   const youPct = (playerBucket + posWithin) / 7 * 100;
-  // Label side: by default keep it inside the chart (left half → right of line, right half → left).
-  // For any interior bucket (not the 0 or 5k+ ends) put the label over the SHORTER of the two
-  // neighbouring bars instead, so it never crowds the count atop the taller bar. (left:4px = label
-  // right of line; right:4px = left of line.)
+  // Which side of the line the "You" label goes on. Normally it stays inside the chart, but between
+  // two bars it goes over the shorter one so it doesn't cover a count.
   let youLblStyle = youPct > 50 ? 'right:4px' : 'left:4px';
   if (playerBucket >= 1 && playerBucket <= 5) {
     const leftCnt = counts[playerBucket - 1], rightCnt = counts[playerBucket + 1];

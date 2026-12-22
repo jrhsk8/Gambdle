@@ -144,7 +144,7 @@ function checkEvenDividers(label, overrides) {
   _ltRestore();
 }
 
-// Asserts no card row (.hand) overlaps another card row or the bottom control cluster (.game-controls).
+// Asserts card rows, hand totals and the bottom controls (.game-controls) don't overlap each other.
 // This is the failure even-band squeezing introduced: a band with more content than its equal share
 // overflows (min-height:0) and the cards spill into the bet box (split play) or the next row (UTH fold).
 // Mirrors the WebKit overlap rule, but for content boxes rather than only tap targets.
@@ -154,7 +154,7 @@ function checkNoOverlap(label, overrides) {
   render();
   const panel = document.querySelector('.panel');
   assert(panel, `${label}: .panel not found`);
-  const boxes = [...panel.querySelectorAll('.hand, .game-controls')]
+  const boxes = [...panel.querySelectorAll('.hand, .hand-val, .bj-split-val, .bj-active-lbl, .game-controls')]
     .filter(el => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; });
   const OVL = 2.5;
   const d = el => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${(el.className || '').toString().trim().split(/\s+/)[0] || ''}`;

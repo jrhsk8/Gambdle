@@ -1,8 +1,6 @@
-// ─── DEV TOOLING ────────────────────────────────────────────────────────────
-// Everything reachable only from the dev menu (?dev=true): reset/jump helpers,
-// the test-seed toggle, the Dev Stats screen + its Supabase queries, and the
-// layout-debug overlay. None of this runs for players; the dev *menu* markup
-// itself lives with the other dropdown menus in menus.js.
+// ─── DEV TOOLS ──────────────────────────────────────────────────────────────
+// Everything behind ?dev=true: reset and jump shortcuts, the stats pages and the layout overlay.
+// Players never run this. The dev menu itself is in menus.js.
 
 // Thin wrapper so tests can override it without touching location directly.
 function _doReload() { location.reload(); }
@@ -23,10 +21,7 @@ function devApplyMod(k) {
   render();
 }
 function devSpin(){
-  // Places a varied 5-bet set (a straight number, a color, a column, a dozen, and an
-  // even-money bet) so the multi-bet spin and result flow gets exercised. Goes through
-  // roulettePresetBets in roulette.js rather than writing S.rBets/debit() directly here,
-  // so the bets get placed the same way a real player's bet would.
+  // Places five different kinds of bet, to try out the spin and result screens.
   mutate(s => { s.screen='roulette'; s.rPhase='bet'; });
   if(S.rBets.length===0) roulettePresetBets([17,45,37,40,44],10);
   closeDropdowns();
@@ -129,8 +124,8 @@ async function fetchDevStats() {
   const el = document.getElementById('devstats-body');
   if (!el) return;
   const seed = getActiveSeed();
-  // Each category is one inlaid (recessed) box: gold label as a header, its stats listed one per
-  // line inside. The boxes flow into two columns (.dvs-groups) so the screen still fits on desktop.
+  // Each group of stats is a box with a gold heading. The boxes sit in two columns so the page fits
+  // on desktop.
   const renderGroups = (groups) =>
     `<div class="dvs-groups">` +
     groups.map(([title, rows]) =>
@@ -142,10 +137,8 @@ async function fetchDevStats() {
   const pct  = (n, d) => d > 0 ? ` <span style="color:var(--shadow);font-size:.75rem">(${Math.round(n/d*100)}%)</span>` : '';
   const net  = (n) => `<span style="color:${col(n)}">${sign(n)}</span>`;
 
-  // One RPC returns the entire payload (see supabase/dev_stats.sql). It aggregates fingerprint
-  // counts server-side (SECURITY DEFINER) so the client never reads the raw device fingerprint —
-  // that column is no longer anon-selectable (see supabase/fingerprint-lockdown.sql). There is no
-  // REST fallback: a device fingerprint must never be enumerable from the browser.
+  // The server does the counting, so device IDs never reach the browser. See
+  // supabase/dev_stats.sql.
   try {
     // p_cap: int4 max when the checkbox is off = effectively uncapped.
     const r = await sbFetch('/rest/v1/rpc/get_dev_stats', {
@@ -211,13 +204,10 @@ async function fetchDevStats() {
   }
 }
 
-// ─── RETENTION SCREEN ────────────────────────────────────────────────────
-// Dev-only page (goTo('retention')) dedicated to player retention & in-session drop-off. Three
-// blocks, all from the get_retention RPC: day-over-day return (D1/D7 + days-played), the drop-off
-// funnel (moved here from Player Stats), and quit position (where the tab was last hidden + the chip
-// count held at that moment, from the `quits` beacon: see _submitQuit in flow.js). Every return
-// number is keyed on the localStorage device id, which churns (cleared storage, private mode, second
-// device, Safari ITP eviction), so the rates are lower bounds: labeled "approximate" on the page.
+// ─── RETENTION SCREEN ───────────────────────────────────────────────────────
+// Dev page showing how many players come back, where they stop during a run, and where they were
+// when they left. Clearing storage or switching device makes someone look new, so the real return
+// rates are higher than shown.
 
 function screenRetention() {
   const seed = getActiveSeed();
@@ -306,13 +296,9 @@ async function fetchRetention() {
   }
 }
 
-// ─── DEVICES SCREEN ────────────────────────────────────────────────────────
-// Dev-only page (goTo('devices')) for the player device/environment census: a viewport-size
-// distribution plus browser/OS, form factor, traffic source, timezone, and environment prefs: the
-// gap the Player Stats (audience) and Retention pages don't cover. Reads the clients_public VIEW
-// (raw UA omitted) for today's seed and aggregates client-side (beacon: _submitClient in flow.js;
-// schema: supabase/clients.sql). Seed-scoped like the other dev pages; intentionally exempt from the
-// strict layout fit rule (it may scroll).
+// ─── DEVICES SCREEN ─────────────────────────────────────────────────────────
+// Dev page showing today's screen sizes, browsers, visit sources and settings. This page is allowed
+// to scroll. See supabase/clients.sql.
 
 function screenDevices() {
   const seed = getActiveSeed();
@@ -329,11 +315,8 @@ function screenDevices() {
   </div>`;
 }
 
-// Generic vertical bar chart for an arbitrary labeled bucket list ([{label,count}]). The score
-// distribution's _distChartHTML is hardcoded to 7 chip buckets, so this is its general-purpose
-// sibling, used for the Devices viewport-width chart. Inline-styled (no new CSS) and bottom-aligned:
-// each column is count/bar/label stacked, and equal-height count+label rows make the bar baselines
-// line up. Sqrt-scales the heights when one bucket dwarfs the rest (same trick as _distChartHTML).
+// A simple bar chart for any list of {label, count}. If one bar towers over the rest, heights use a
+// square root so the small ones stay visible.
 function _barsHTML(bars, heading) {
   if (!Array.isArray(bars) || !bars.length) return '';
   const counts = bars.map(b => b.count);
@@ -448,11 +431,9 @@ async function fetchDevices() {
   }
 }
 
-// ─── DEV: Layout Debug Overlay ──────────────────────────────────────────
-// Toggleable visualizer that overlays red/cyan/yellow lines on the panel
-// showing the top of every direct child + the slack region at the bottom.
-// Activated from the dev dropdown ("📐 Layout Debug"). Persisted in _ls so
-// it survives renders, route changes, and reloads.
+// ─── LAYOUT DEBUG OVERLAY ───────────────────────────────────────────────────
+// Draws lines over the screen showing where each part starts and how much space is left at the
+// bottom. Turned on from the dev menu, and stays on after a reload.
 function devToggleLayoutDebug() {
   const on = !document.body.classList.contains('layout-debug');
   document.body.classList.toggle('layout-debug', on);

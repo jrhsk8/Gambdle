@@ -54,6 +54,9 @@ button { touch-action: manipulation; font-family: var(--btn-f); }
   --lose-hi:    #e03030;
   --lose-lo:    #8a1515;
   --push:       #6b6450;
+  /* Win and lose text straight on the green table (colFelt in ui.js) */
+  --win-felt:   #8df5a6;
+  --lose-felt:  #ffb8ae;
   /* Fonts */
   --f:        'Tahoma', 'Segoe UI', sans-serif;
   --display:  'Tahoma', 'Segoe UI', sans-serif;
@@ -61,25 +64,20 @@ button { touch-action: manipulation; font-family: var(--btn-f); }
   --cream:    #fbf5dc;
   --raised: inset 1.5px 1.5px 0 var(--highlight), inset -2px -2px 0 var(--shadow);
   --raised-sm: inset 1px 1px 0 var(--highlight), inset -1px -1px 0 var(--shadow);
-  /* Unified button metrics: every action/gold/clear/all-in button and the bet box
-     shares one height + font size per breakpoint. Overridden in the media queries below.
-     Forced with !important on the button rules so per-screen tweaks can't make the
-     same control a different size from one game to the next. */
+  /* Every button and the bet box share one height and font size, set again for each screen size
+     below. The button rules use !important so one screen can't end up with a different size. */
   --btn-h:  44px;
   --btn-fs: 1.3rem;
-  /* Fixed bet-box width: identical across every screen at a given size, so the bet inlay box is
-     pixel-perfect the same wherever it appears (bet phase, play, reveal, result). It never stretches
-     with the window; the controls AROUND it do. 350 fits flanked by Clear + All In within the tightest
-     desktop panel (1024); it widens to 420 at >=1280 and narrows to the phone panel on mobile. */
+  /* The bet box is the same width on every screen, so it doesn't move or change between them. 350
+     leaves room for Clear and All In at 1024px wide. Bigger windows use 420, and phones have their
+     own size. */
   --bet-box-w: 350px;
   /* Near-full-panel control width: the bet-row (Clear + box + All In), Deal, and the play/result
      button row all stretch to this, so they're wider than the fixed box and span most of the window.
      width:100% lets it shrink on panels narrower than this. */
   --ctrl-w: 680px;
-  /* The lone action button (Deal / Final Spin / Next Game / Next Hand …) sits slightly WIDER than the
-     bet/inlay box rather than exactly matching it: a consistent ~12% at every breakpoint, so the
-     proportion reads the same on desktop as on mobile (where the button already overhangs the box).
-     Mobile pins it back to the box width (the button is already full-panel there); see the mobile :root. */
+  /* A button on its own (Deal, Next Hand) is about 12% wider than the bet box. On phones it matches
+     the box. */
   --act-btn-w: calc(var(--bet-box-w) * 1.12);
   --btn-px: 14px;
   /* iOS Safari safe-area insets (Dynamic Island/status bar, home indicator, landscape
@@ -291,16 +289,16 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
   border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--highlight);
 }
 
-/* ── Even bands: align content using the dividers ────────────
-   A content band between two dividers fills an equal share of the panel (flex:1) and centers its
-   content vertically (equal space above/below). With the panel's symmetric gap + divider margins, the
-   interior dividers then land exactly on the split lines: 1 interior divider → dead centre between the
-   top and bottom dividers, 2 interior → even thirds. min-height:0 lets a band shrink on short screens. */
+/* ── Even bands
+      Sections between dividers share the height equally and centre what's in them. min-height:0
+      lets them shrink on short screens. */
 .vband { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
-/* Split play is the exception to even bands: the active hand plus its aside (the other hands' summary)
-   needs far more room than the dealer, so the dealer band sizes to content and the middle divider moves
-   UP, handing the rest of the board to the active hand. Keeps the cards at full size with no bet-box overlap. */
+/* Splits are the exception: the player's hands need much more room, so the dealer's section only
+   takes what it needs. */
 .panel:has(.bj-split-active) #bj-dealer-section { flex: 0 0 auto; }
+/* Must be `auto`, not 0. With 0, short windows squeezed the cards and totals on top of each other and
+   the bet box. With auto, the page scrolls. */
+.panel:has(.bj-split-active) .vband:has(.bj-split-active) { flex: 1 1 auto; min-height: auto; }
 
 /* ── Headline label (section) ───────────────────────────── */
 .sec {
@@ -354,7 +352,7 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .intro-cta { text-align: center; }
 .intro-lead { font-size: 1.8rem; color: var(--cream); }
 .intro-lead b { color: var(--gold-hi); }
-.intro-sub { font-size: 1.4rem; color: var(--cream); opacity: 0.7; margin-top: 4px; }
+.intro-sub { text-wrap: balance; font-size: 1.4rem; color: var(--cream); opacity: 0.7; margin-top: 4px; }
 .intro-start { margin-top: 16px; }
 .intro-prog-label { font-size: 1.4rem; color: var(--cream); opacity: 0.7; letter-spacing: 0.16em;
                     text-transform: uppercase; margin: 0 2px 8px; text-align: center; }
@@ -378,12 +376,9 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 /* btn-lg (Start / Borrow CTAs) is intentionally outside the unified-button system. */
 .btn-gold.btn-lg { padding: 22px 24px; font-size: 2.2rem; }
 
-/* ── Unified button sizing ─────────────────────────────────
-   Every in-game button (Hit/Stand/Double/Split, Check/Raise/Fold,
-   Deal/Place Bet/Spin/All In, Clear, and the bet box) is locked to the
-   same height + font per breakpoint so a control is never a different
-   size across games. !important defeats the per-screen overrides further
-   down the file; box-sizing:border-box means height alone fixes the box. */
+/* ── Unified button sizing
+      Every in-game button and the bet box have the same height and font at each screen size.
+      !important is needed to beat rules further down the file. */
 .act-btn,
 .btn-gold:not(.btn-lg),
 .ch-clear, .ch-allin,
@@ -409,10 +404,9 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .act-btn:disabled { opacity: 0.38; cursor: not-allowed; }
 .act-btn.primary { background: var(--gold); box-shadow: inset 1.5px 1.5px 0 var(--gold-hi), inset -2.5px -2.5px 0 var(--gold-lo); }
 
-/* ── Game controls cluster (play / reveal / result) ────────
-   The fixed-width bet inlay box stacked above the main game button row. The cluster stretches to the
-   near-full-panel --ctrl-w, and the buttons fill it: so they're WIDER than the centered box (which
-   stays --bet-box-w). The box and the buttons both carry --btn-h, so their heights line up. */
+/* ── Game controls
+      The bet box with the buttons below it. The buttons fill the full width, so they are wider than
+      the box. */
 .game-controls {
   width: 100%; max-width: var(--ctrl-w); margin-left: auto; margin-right: auto;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -421,24 +415,21 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 /* Multi-button play rows fill the cluster (full control width) so 3-4 buttons never cramp. */
 .game-controls .act-btns, .game-controls > #uth-actions-ui { width: 100%; }
 .game-controls > #uth-actions-ui { display: flex; flex-direction: column; align-items: center; }
-/* A LONE action button (Next Hand/Game, See Results, See Turn & River, Showdown, Draw: the single
-   advances stacked under the box; Deal/Final Spin live in #db) sits slightly wider than the bet box and
-   centers, so the action button overhangs the box above it. Multi-button rows above are .act-btns. */
+/* A single button (Next Hand, See Results, Showdown) is slightly wider than the bet box, and
+   centred. */
 .game-controls > .btn-gold,
 .game-controls > #uth-actions-ui > .btn-gold { width: var(--act-btn-w); }
 .game-controls > .bet-amt { width: var(--bet-box-w); }
-/* Control position parity (see .claude/LAYOUT.md): bottom-anchor the cluster so the box + button land at
-   the same Y on every play/result screen. The bet screens anchor via their flex:1 spacer + #db; here the
-   cluster pulls leftover felt into the gap ABOVE it, which the enlarged result cards/text then fill. */
+/* Keep the box and button at the same height on every screen by pushing them to the bottom. See
+   "Control position parity" in .claude/LAYOUT.md. */
 .panel > .game-controls:last-child { margin-top: auto; }
 /* The bet inlay box is the .bet-amt readout used outside the bet phase. The centered variant holds
    UTH's single-line "Ante · Blind · Raise" summary, so it overrides the left/right span layout. */
 .bet-inlay-center { justify-content: center; gap: 6px; color: var(--ink); white-space: nowrap; }
 
-/* ── Player's Choice picker ────────────────────────────────
-   Options are raised buttons (not the flat gold banner) so they read as "pick me".
-   Always horizontal bars stacked vertically (icon beside text) at every width; the
-   header scales up as large as each breakpoint allows. */
+/* ── Player's Choice picker
+      The options are raised buttons so they look clickable. They are always stacked, with the icon
+      next to the text. */
 .pc-head { font-family: var(--btn-f); font-size: 2rem; letter-spacing: 0.12em; color: var(--gold-hi); margin: 12px 0 4px; line-height: 1.05; }
 .pc-sub  { font-size: 1.2rem; color: var(--cream); opacity: 0.72; margin-bottom: 16px; }
 .pc-grid { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
@@ -477,13 +468,10 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
   .pc-desc { font-size: 1.45rem; }
 }
 
-/* ── Balance anchors: borrow dialog + roulette result ─────────────────────────
-   Auto margins on a flex-column .panel distribute leftover felt at the marked seams
-   (the modifier banner, always the panel's first child, stays pinned to the top).
-   Borrow: center the whole dialog block. Roulette result: number + headline stay up
-   top, the payout rows center in the slack, and the advance button ends
-   bottom-anchored, mirroring the card games' result screens. The !importants beat
-   the elements' inline margins, which would otherwise silently win. */
+/* ── Borrow screen and roulette result
+      Spread out the spare space. On the borrow screen everything is centred. On the roulette
+      result, the number stays at the top, the rows are centred and the button sits at the bottom.
+      !important is needed to beat margins set in the HTML. */
 .borrow-panel > .borrow-ico { margin-top: auto !important; }
 .borrow-panel > .ch-clear:last-child { margin-bottom: auto; }
 .r-result-panel > .game-manifest { margin-top: auto !important; margin-bottom: auto !important; }
@@ -529,9 +517,8 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .card.sm .cbr { bottom: 3px; right: 4px; }
 .ct-r { font-family: var(--display); font-weight: 700; line-height: 0.95; }
 .ct-s { font-family: var(--f); line-height: 1; margin-top: 1px; }
-/* Suit glyphs are flat text, never emoji. The trailing U+FE0E in cardHTML handles older engines;
-   font-variant-emoji is the standardised hint (Chrome 131+, Firefox, Safari 17.4+) and stops mobile
-   browsers from substituting an oversized multicolor emoji for ♥/♦. */
+/* Show suits as plain text, not colour emoji. Older browsers rely on the invisible character added
+   in cardHTML. */
 .ct-s, .cbody .csuit { font-variant-emoji: text; }
 .card.lg .ct-r { font-size: 1.35rem; }   .card.lg .ct-s { font-size: 1.1rem; }
 .card.md .ct-r { font-size: 1.1rem; }    .card.md .ct-s { font-size: 0.95rem; }
@@ -552,11 +539,7 @@ body.theme-green  { --title-grad: linear-gradient(180deg, #2ba868 0%, #1d8050 36
 .card.sm .csuit { font-size: 2.2rem; }
 /* Inline SVG icons (see src/icons.js). Sized in em, color via currentColor. */
 .ic { width: 1em; height: 1em; vertical-align: -0.15em; flex: 0 0 auto; }
-/* The ♦ glyph is the narrowest suit in virtually every system font (Tahoma: ♦≈27px vs ♣≈35px at the
-   same size), so a diamond reads visibly smaller than ♠♥♣: most noticeable on the tiny split cards
-   where the centre suit is the only suit shown. Scale diamonds up so all four suits look balanced.
-   These elements are flex items (.cbody / .ctl / .cbr are flex), so transform applies and, scaling
-   about the default centre origin, keeps the glyph centred and the corner rank in place. */
+/* Diamonds are narrower than the other suits in most fonts, so make them a bit bigger to match. */
 .card.suit-d .csuit { transform: scale(1.12); }
 .card.suit-d .ct-s  { transform: scale(1.1); }
 
@@ -671,14 +654,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 @keyframes deal { from { opacity: 0; transform: translateY(-24px) scale(.9); } to { opacity: 1; transform: translateZ(0); } }
 @keyframes fadein { from { opacity: 1; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-/* Cross-screen view transitions (navRender): crossfade ONLY the centered .panel card between
-   significantly different screens: a new game, a hand's result panel, the next hand. We take the
-   root OUT of the transition (view-transition-name:none) so the full viewport is never snapshotted
-   or animated: that whole-screen capture+composite scaled with pixel count and was the source of
-   the desktop lag (big window means big textures; mobile's small viewport was always cheap). The static
-   window frame, background, and status bar now swap instantly while the bounded panel crossfades.
-   Exactly one .panel exists per render (even BJ split nests its aside hands inside it), so the name
-   stays unique. Gated in JS (feature-detect + the test flag); reduced-motion guard belt-and-suspenders. */
+/* Fade between screens. Only the panel fades, because fading the whole page was slow on big
+   monitors. Each screen has exactly one .panel, so the name is never used twice. */
 :root { view-transition-name: none; }
 .panel { view-transition-name: gambdle-panel; }
 ::view-transition-old(gambdle-panel),
@@ -700,12 +677,11 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   letter-spacing: 0.04em; line-height: 1;
 }
 .panel.cream .hand-val { color: var(--ink); }
-.hand-val.bust { color: var(--lose-hi); }
+.hand-val.bust { color: var(--lose-felt); }
 .hand-val.bj { color: var(--gold-hi); }
 
-/* UTH bet screen: middle column that takes the role the BJ bet table plays. flex:1 so it eats all
-   the panel slack, pinning the chip selector + Deal button to the exact same spot as Blackjack, and
-   space-evenly so the pay table + its caption are spread evenly through whatever slack exists. */
+/* Hold'em bet screen: the middle takes up the spare space, which keeps the chips and Deal button in
+   the same place as Blackjack. */
 .uth-bet-center {
   flex: 1; min-height: 0;
   display: flex; flex-direction: column;
@@ -730,9 +706,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   font-size: 1.05rem; line-height: 1.12; text-align: center;
   white-space: nowrap;
 }
-/* The summary sits inside the bet box, sharing one row with the Clear and All In buttons (the bet box
-   flexes to take the leftover width). Text is compact (numbers only) so a single non-wrapping line fits
-   beside the buttons at every size; centred vertically in the box and enlarged toward the clamp cap. */
+/* Hold'em shows its bets on one line inside the bet box, so the text has to stay short. */
 .panel:has(#uth-summary) .bet-amt { align-items: center; }
 .panel:has(#uth-summary) #uth-summary.uth-bet-sum {
   font-size: clamp(0.72rem, 2.2vw, 1.35rem);
@@ -749,12 +723,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    reads first (cream, not shadow: shadow is too dark to read on the felt). */
 .bj-active-bet { opacity: 0.7; }
 
-/* ── Split-result vertical rhythm ───────────────────────────
-   Spread leftover panel height evenly across the gaps BETWEEN the result-body
-   elements (headline → sub → dealer → hands → running total), instead of pooling
-   it into one big band under the dots. The dots stay pinned at the top and the
-   Next-Hand button stays tucked under the running total: neither boundary gap
-   grows. Auto-margins split the free space equally among the elements that carry one. */
+/* ── Split result spacing
+      Spread the spare height between the parts of the result, so it doesn't all end up in one gap.
+      The hand markers stay at the top and the button at the bottom. */
 /* The headline + chip-delta now ride together in one .result-head block, which carries the
    auto-margin (its internal gap keeps the sub tucked tight under the headline). */
 .bj-split-result > .result-head,
@@ -795,10 +766,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   padding: 1px 5px; border-radius: 3px; border: 1px solid var(--ink); z-index: 2; line-height: 1.25;
 }
 
-/* ── Double Vision (bj_two_hands): pick one of two candidate hands ────────
-   Cards sit side by side in the middle (each a blackjack hand). The keep action is two solid-gold
-   buttons in the action-button zone (.act-btn.primary, height-locked to --btn-h) so the bottom cluster
-   matches the play screen and the bet inlay lands in exactly the same spot. */
+/* ── Double Vision: choosing one of two hands
+      The two hands sit side by side with a gold button for each below. The bottom matches a normal
+      hand so the bet box doesn't move. */
 .bj-pick-row { display: flex; gap: 18px; justify-content: center; align-items: flex-start; margin-top: 10px; }
 .bj-pick-cards { flex-wrap: nowrap; gap: 5px; } /* two candidate cards stay side by side, never stacked */
 .bj-pick-val { font-family: var(--btn-f); font-size: 1.5rem; color: var(--cream); letter-spacing: 0.04em; line-height: 1; margin-top: 8px; }
@@ -892,18 +862,15 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .ch-500  { --c-base: #c06818; --c-stripe: #ffffff; --c-accent: #1a60ae; }
 .ch-1000 { --c-base: #5522a8; --c-stripe: #ffffff; --c-accent: #dfb95e; }
 
-/* The bet-row stretches to the near-full-panel --ctrl-w and centers. The box keeps its fixed
-   --bet-box-w; Clear (left) + All In (right) flex-grow to fill the rest, so [Clear][box][All In]
-   spans most of the window. flex-wrap lets Clear/All In drop below the box on panels too narrow to
-   flank it (tight desktop / phone). */
+/* Clear, the bet box and All In in one row. The box keeps its width and the two buttons fill the
+   rest. If the panel is too narrow, the buttons go below the box. */
 .bet-row { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 10px;
   width: 100%; max-width: var(--ctrl-w); margin-left: auto; margin-right: auto; }
 .bet-row > .bet-amt { flex: 0 0 auto; width: var(--bet-box-w); }
 .bet-row > .ch-clear, .bet-row > .ch-allin { flex: 1 1 0; min-width: 0; }
 .bet-amt {
-  /* flex:0 0 auto (NOT a flex-basis of --bet-box-w): in .game-controls (a column flex) a flex-basis
-     would set the box HEIGHT. Width is pinned via `width` so it's the cross-axis size there and the
-     main size in the bet-row: identical --bet-box-w either way; height stays --btn-h. */
+  /* Set the width with `width`, not flex-basis. In .game-controls, which is a column, flex-basis
+     would set the height. */
   flex: 0 0 auto; width: var(--bet-box-w); min-width: 0;
   padding: 0 8px;
   color: var(--ink);
@@ -913,10 +880,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      right (align-items:center), not on its baseline. */
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
 }
-/* Uniform horizontal padding so the box is pixel-identical across every screen (the unified-button rule
-   above already forces vertical padding to 0). !important beats the scattered per-screen/per-breakpoint
-   .panel:has(...) .bet-amt padding overrides: the box is fixed-width with centered content, so one
-   padding value reads the same everywhere. */
+/* Same side padding on every screen, so the box always looks the same. !important beats the older
+   rules for individual screens. */
 .bet-amt { padding-left: 14px !important; padding-right: 14px !important; }
 /* "Bet" label sits to the LEFT of the amount on one line. Both are black (the plain box uses ink for
    amount + label; UTH/roulette keep their gold emphasis numbers via inner <b>). */
@@ -938,10 +903,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 
 /* ── Hand progress dots (pills) ─────────────────────────── */
 .dots-row { display: flex; gap: 8px; margin: 4px 0 4px; }
-/* UTH wraps its dots in #uth-dots-container (for surgical re-renders). Make that wrapper always
-   generate no box (display:contents) so .dots-row is a direct flex child of the panel on every UTH
-   phase, otherwise the wrapper introduces margin-collapse and block-layout quirks that shift the
-   dots-row by 2-6px between bet and play phases depending on viewport width. */
+/* This wrapper has no box of its own. Without that, the hand markers shift by a few pixels between
+   betting and playing. */
 #uth-dots-container { display: contents; }
 .hand-dot {
   flex: 1; min-width: 0; padding: 4px 10px;
@@ -1012,19 +975,15 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* Borrow screen "0 chips remaining": a touch smaller than a normal result-sub. */
 .result-sub.borrow-rem { font-size: 1.7rem; }
 /* ── Result head ────────────────────────────────────────── */
-/* The win/lose headline with the chip delta tucked right beneath it, as one unit: used by
-   EVERY result screen (BJ single + split, UTH showdown/fold, Roulette, Poker) so the spacing
-   reads identically across games. The head is one flex child of the panel; we zero the
-   element directly above it (the divider, or roulette's number-name line) and the one directly
-   below it, so the panel's own flex `gap` plus the head's small symmetric margin space it
-   EQUALLY top and bottom at every breakpoint: the block stays centered between its neighbors,
-   while the chip line hugs the headline via the tight internal `gap`. */
+/* The result headline with the chip change right below it, used by every game. The margins around
+   it are cleared so the gap above and below is always equal. */
 .result-head { display: flex; flex-direction: column; gap: 4px; margin: 3px 0; text-align: center; }
 .result-head > .result-hl, .result-head > .result-sub { margin: 0 !important; }
 *:has(+ .result-head) { margin-bottom: 0 !important; }
 .result-head + * { margin-top: 0 !important; }
 .uth-cards-col { display:flex; flex-direction:column; gap:12px; align-items:center; margin:12px 0; }
 .uth-bets-grid { display:grid; grid-template-columns:1fr auto; gap:3px 14px; margin-bottom:10px; }
+.uth-bets-grid .pname { color: var(--cream); }
 .bj-celebrate-txt { font-family: var(--btn-f); font-size: 2.8rem; color: var(--gold-hi); letter-spacing: 0.04em; margin-top: 14px; text-shadow: 0 0 28px rgba(196,147,58,0.55); }
 
 /* ── Game manifest tile (intro screen) ──────────────────── */
@@ -1058,12 +1017,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .ppay  { font-size: 1.5rem; color: var(--ink); font-weight: 700; text-align: right; font-family: var(--btn-f); }
 
 /* ── Roulette ───────────────────────────────────────────── */
-/* flex-shrink:0 + overflow-y:hidden: the board must always be fully visible.
-   Without these, the flex panel can shrink this wrap when content is tall, and
-   because overflow-x:auto forces overflow-y to compute to `auto`, the lower
-   betting rows (dozens / even-money) silently scroll out of view. The board
-   never scrolls vertically on any view; horizontal scroll stays for narrow
-   mobile widths only. */
+/* The whole board must always be visible, so don't let it shrink or scroll up and down. Without
+   these two rules the bottom rows disappear when space is tight. It can still scroll sideways on
+   narrow phones. */
 .r-board-wrap { overflow-x: auto; overflow-y: hidden; flex-shrink: 0; margin: 0 -10px; padding: 0 10px 4px; -webkit-overflow-scrolling: touch; }
 /* Slack-absorbing spacer (mirrors .bj-bet-table / .uth-bet-center): bottom-anchors the chip selector
    + Final Spin to the SAME spot as the other bet screens, so placing bets never scoots the controls. */
@@ -1233,10 +1189,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   line-height: 1.6; text-align: center;
   white-space: pre-line; letter-spacing: 0.02em;
 }
-/* Share box + its Copy & Share button travel as one unit: the cluster shrinks to the share
-   text's longest line and centers, and both children stretch to fill it, so the button is
-   always locked to the share box's width. Desktop overrides the cluster width to a centred
-   half-window card (see the results desktop block). */
+/* The share text and its button. The button is always as wide as the text box. */
 .share-cluster {
   display: flex; flex-direction: column; gap: 8px;
   width: fit-content; max-width: 100%;
@@ -1253,10 +1206,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   margin: 5px 0 9px; white-space: nowrap;
   text-shadow: 1px 1px 0 rgba(0,0,0,0.4);
 }
-/* Tier + chip total + streak grow into one block that floats centered in the gap
-   between the modifier banner and the results box: flex:1 absorbs the panel's
-   vertical slack here, so the manifest/chart/share settle below as a group. When
-   the panel is tight (360×780, short desktop) the slack is ~0 and it just stacks. */
+/* The title, chip total and streak. This takes up the spare height, so everything below stays
+   together at the bottom. */
 .results-hero {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   flex: 1 1 auto; min-height: 0;
@@ -1286,12 +1237,13 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 }
 .dist-you-line {
   position: absolute; top: -20px; bottom: 0; width: 0;
-  border-left: 2px dashed var(--ink); pointer-events: none; z-index: 1;
+  border-left: 2px dashed var(--cream); pointer-events: none; z-index: 1;
+  filter: drop-shadow(0 0 1px var(--ink)); /* keeps the line visible over the gold bars */
   margin-left: -1px;
 }
 .dist-you-lbl {
   position: absolute; top: 0;
-  font-size: 0.85rem; color: var(--ink); white-space: nowrap;
+  font-size: 0.85rem; color: var(--cream); white-space: nowrap;
 }
 
 /* ── Toast ──────────────────────────────────────────────── */
@@ -1330,9 +1282,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .info-box-titled > .title-bar { border-radius: 7px 7px 0 0; flex-shrink: 0; }
 .info-box-titled > .info-content { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; }
 
-/* Desktop floating windows: non-blocking. The full-screen overlay goes transparent and click-through
-   so the game stays clickable + draggable underneath; only the .info-box itself catches pointer
-   events. Multiple coexist (one per type), each raised via an inline z-index on focus. */
+/* Dialogs on desktop: clicks outside the window go through to the game behind it. The last one
+   clicked comes to the front. */
 .info-modal.float-win { background: transparent; pointer-events: none; }
 .info-modal.float-win > .info-box { pointer-events: auto; }
 
@@ -1503,10 +1454,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 }
 
 /* ── The Ladder ─────────────────────────────────────────── */
-/* Fixed skeleton: every zone keeps a constant min-height so phase changes
-   never move elements: only contents swap. The action zone is a flex column
-   so the call row and the big button share one width: the big button spans
-   exactly the combined span of the two call buttons above it. */
+/* Every part has a fixed height so nothing moves when the content changes. The big button is as
+   wide as the two buttons above it. */
 .lad-head  { min-height: 38px; }
 /* Pot/stake bar: the project's sunken-cream readout (matches BJ/UTH stack boxes). */
 /* Readout: a flex row of one or more sunken boxes. Most phases use a single box;
@@ -1530,11 +1479,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .lad-cards .card.md .ct-r  { font-size: 1.25rem; }
 .lad-cards .card.md .ct-s  { font-size: 1rem; }
 .lad-msg   { min-height: 32px; font-size: 1.05rem; color: var(--cream); opacity: .9; }
-/* Action zone: fixed height, contents bottom-anchored so the primary button
-   (Free Entry / Cash Out / See Results) sits at the SAME Y in every phase and
-   never jumps; Higher/Lower then lines up with the bet row above it. margin-top:auto
-   pins the zone to the panel bottom (same control-position anchor as the other games)
-   whenever .lad-cards is already at its minimum. */
+/* Buttons sit at the bottom so the main one stays in the same place from start to finish. */
 /* gap matches the .panel column gap, so the chips → bet row → button spacing inside the
    zone lines up with the other games' bet screens, where those are direct panel children. */
 .lad-act   { min-height: 190px; margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -1554,7 +1499,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .lad-rung.crash { background: var(--lose); color: #fff; font-weight: 700;
                   box-shadow: inset 1px 1px 0 var(--lose-hi), inset -1px -1px 0 #7a0000; }
 .lad-gold { color: var(--gold-lo); }
-.lad-bad  { color: var(--lose-hi); }
+.lad-bad  { color: var(--lose-felt); }
 .lad-good { color: var(--win-hi); }
 .lad-read .lad-gold { color: var(--gold-lo); }
 .lad-read .lad-bad  { color: var(--lose); }
@@ -1612,24 +1557,18 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      below it); box == ctrl width here, equal rather than the box being narrower as on desktop. */
   :root { --btn-h: 40px; --btn-fs: 1.1rem; --btn-px: 8px; --bet-box-w: 316px; --ctrl-w: 316px; --act-btn-w: var(--bet-box-w); }
   /* Reduce outer chrome. The 30px bottom padding was the biggest offender */
-  /* Cap the shell at the viewport so it can never grow past it (the XP window
-     must stay put). Content that would exceed it is handled by the inner
-     overflow:hidden + the one designated scroll region (#r-bets-zone), never by
-     the window expanding. All non-roulette screens already fit within 100svh. */
-  /* 100dvh (not svh) tracks the *currently visible* viewport, so the window never
-     hides under Safari's floating bottom toolbar; the safe-area padding keeps the
-     title bar clear of the Dynamic Island/status bar and the bottom clear of the
-     home indicator. Requires viewport-fit=cover (set in index.html). */
+  /* The window can't be taller than the screen. If the roulette bets don't fit, that list scrolls. */
+  /* dvh is the height that's really visible, so the window isn't hidden behind Safari's toolbar.
+     The padding keeps it clear of the notch and the home bar. Needs viewport-fit=cover in
+     index.html. */
   /* Vertical scrolling is the fallback when a phone is smaller than a screen is
      designed for; horizontal scrolling is never allowed. */
   html, body { overflow-x: hidden; }
   body { min-height: 100vh; min-height: 100svh; min-height: 100dvh; }
   .app {
     padding: calc(5px + var(--sa-t)) calc(5px + var(--sa-r)) calc(5px + var(--sa-b)) calc(5px + var(--sa-l));
-    /* Fill the visible viewport (dvh excludes Safari's toolbar; vh/svh are fallbacks for
-       pre-iOS-15.4). NO max-height: if a screen's content is taller than the phone, the
-       app grows past the viewport and the page scrolls vertically so buttons stay reachable,
-       never clipped. On phones the content fits, this just fills the screen. */
+    /* Fill the screen. vh and svh are for older iPhones. There's no max-height on purpose: if
+       something doesn't fit, the page scrolls so the buttons can still be reached. */
     min-height: 100vh; min-height: 100svh; min-height: 100dvh;
     display: flex; flex-direction: column;
   }
@@ -1680,10 +1619,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .card.lg .csuit { font-size: 2.2rem; }
   .card.md .csuit { font-size: 1.85rem; }
   .card.sm .csuit { font-size: 1.5rem; }
-  /* Live play board (UTH): mobile had no per-board glyph tuning (desktop tunes it in
-     its own media blocks), so the center suit ran oversized for the sm community cards.
-     With the corner indices now pulled tight to the edge (.card.sm above), 1.4rem sits
-     comfortably clear of them while staying prominent. */
+  /* The suit in the middle of the community cards was too big on phones. */
   .panel:has(#uth-actions-ui) .card.sm .csuit { font-size: 1.4rem; }
   /* Roulette board: reduce row heights; horizontal scroll is acceptable */
   .rboard, .rboard-sub { grid-template-columns: 22px repeat(12, 1fr) 32px; }
@@ -1703,10 +1639,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#r-bets-zone) #r-sel-box { max-width: 316px; font-size: 0.85rem; padding: 2px 8px; }
   .panel:has(#r-bets-zone) .r-bet-center { gap: 3px; }
   .panel:has(#r-bets-zone) { gap: 4px; }
-  /* Roulette's chip selector now matches BJ/UTH: full-size chips at the same vertical spot: by letting
-     the bets-zone (flex + scrollable) give up the height. The roulette panel's tighter `gap:4px` shaves
-     2px off the chip->bet-row gap vs BJ/UTH, so add it back onto the chip-row margin to land the chips
-     at the identical Y (verified by the chip-selector-parity test). */
+  /* Keeps the roulette chips at the same height as in the other games. The 16px makes up for this
+     panel's smaller gap. */
   .panel:has(#r-bets-zone) .chip-row { margin-bottom: 16px; }
   .panel:has(#r-bets-zone) > .divider { margin: 2px 0; }
   .panel:has(#r-bets-zone) .rbz-title { font-size: 1.15rem; padding: 0 0 3px; }
@@ -1725,10 +1659,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#r-bets-zone) .r-one .rbz-lbl { font-size: 1.45rem; }
   .panel:has(#r-bets-zone) .r-one .rbz-win { font-size: 1.05rem; }
   .panel:has(#r-bets-zone) .r-one .rbz-open { font-size: 1.3rem; }
-  /* Mobile can't grow the window, so the box would flex-grow to the full 190px multi-bet reservation
-     even on a 1- or 3-bet day, leaving its handful of slots stranded at the top. Cap it just above the
-     filled-content height (kept above the content so it stays slack-bound and never resizes as bets are
-     placed), then center the sel-box + box group in the reclaimed felt. */
+  /* On days with only 1 or 3 bets, don't leave room for 6. Always taller than its content, so it
+     doesn't change size as bets are added. */
   .panel:has(#r-bets-zone) .r-three #r-bets-zone { max-height: 132px; }
   .panel:has(#r-bets-zone) .r-one #r-bets-zone { max-height: 84px; }
   .panel:has(#r-bets-zone) .r-three,
@@ -1738,19 +1670,13 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .r-board-wrap { padding-bottom: 1px; }
   .r-board-wrap { margin: 0 -8px; padding: 0 8px 4px; scrollbar-width: none; -ms-overflow-style: none; }
   .r-board-wrap::-webkit-scrollbar { display: none; }
-  /* Chip selector. Bigger chips than before (40→44px): the inline bet-row below frees the row the bet
-     box used to occupy on its own, and 7×44 + 6×5px gaps = 338px still clears the 360px floor's ~344px
-     panel content width on a single nowrap row (guarded by the "chip selector stays on a single row"
-     tests). */
+  /* Seven 44px chips and their gaps take 338px, which just fits the 344px available on the
+     narrowest phone. */
   .chip-row { flex-wrap: nowrap; gap: 5px; }
   .chbtn { width: 44px; height: 44px; }
   .ch-1000 > span { font-size: 0.95rem; }
-  /* Bet row: inline on phones too: [✕ Clear][box][All In] on ONE row, matching desktop. The box
-     flex-shrinks to fill whatever the natural-width buttons leave (the same shrink roulette's box already
-     uses on desktop to pack its 4 items, styles.css:2145). nowrap keeps it on one line; the box gives up
-     width before anything wraps. This frees the row the box used to occupy on its own: spent on larger
-     chips above. The box is no longer pixel-width-identical to the play/result inlay box at phone width;
-     that width parity is now a desktop guarantee (it already was for roulette, at every size). */
+  /* Clear, bet box and All In stay on one row on phones too. The box gives up width first, so on
+     phones it isn't as wide as the box on other screens. */
   .bet-row { gap: 6px; flex-wrap: nowrap; max-width: none; }
   /* No `order` overrides: source order is Clear, box, (roulette) Place Bet, All In: so it reads
      [✕ Clear][box][Place Bet][All In] left-to-right, exactly like the desktop bet-row. */
@@ -1771,20 +1697,15 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* Action buttons */
   .act-btns { gap: 6px; }
   .act-btn { font-size: 1.1rem; padding: 12px 5px; white-space: normal; }
-  /* Results screen: even vertical rhythm. The mod banner stays pinned to the top,
-     so spare height collects at the bottom; use some of it to fill the page (larger
-     hero number, consistent section gaps) while staying clear of the status bar even
-     after the async ~110px distribution chart renders. */
+  /* Results on phones: use the spare height for a bigger chip total and even gaps. Leave room for
+     the chart, which appears about 110px tall once it loads. */
   .panel.results-panel { gap: 8px; }
   .big-chips { font-size: 3.1rem !important; line-height: 1; }
   .results-streak { font-size: 1.35rem; margin: 0; }
   .res-row { padding: 2px 10px !important; }
   .results-panel .game-manifest { margin-bottom: 2px !important; }
-  /* Center the "Score Distribution" title in the gap between the game results box (above)
-     and the top of the chart (the "You" marker / count labels sit ~20px above the bars).
-     Split the title's top/bottom margins so the gap above ≈ the gap below to that topmost
-     graph element; keeping (margin-top + margin-bottom) constant per tier leaves the chart
-     in place (no fit change), just repositions the title. Tuned per height tier below. */
+  /* Centre the chart title between the box above and the "You" label below. Keep the two margins
+     adding up to the same total or the chart moves. */
   .results-panel #dist-title { margin-top: 2px !important; margin-bottom: 15px !important; }
   .dist-bars { height: 50px; margin-top: 8px; margin-bottom: 8px; }
   .share-box { padding: 5px 14px; font-size: 0.9rem; line-height: 1.18; }
@@ -1818,15 +1739,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      cluster sits flush at the panel bottom, so the box + buttons land at the same Y as every other screen
      (the enlarged active cards fill the freed felt). */
   .panel:has(.bj-split-active) .bj-split-active { flex: 1 1 auto !important; }
-  /* The split vband must use flex-basis auto, not the .vband default of 0: with basis 0 it contributes
-     no height to the panel's min-content, so under Safari's chrome the panel never grew, the vband got
-     squeezed, and its fixed-size cards painted over the bet inlay + buttons. Basis auto makes a too-tall
-     panel grow the window and the page scroll vertically instead: the designed short-phone fallback. */
-  .panel:has(.bj-split-active) .vband:has(.bj-split-active) { flex: 1 1 auto; min-height: auto; }
   .panel:has(.bj-split-active) > div:last-child { margin-top: 0 !important; }
-  /* Tighten the dividers on the dense split-play screen so the bet inlay box + buttons fit under a full
-     mod banner. The control-cluster gap stays at the standard 10px (the flex:1 active hand absorbs the
-     slack) so the box lands at the same Y as every other screen. */
+  /* Smaller dividers so split hands fit above the bet box and buttons. */
   .panel:has(.bj-split-active) .divider { margin: 2px 0; }
   /* UTH */
   .uth-summary { font-size: 0.9rem; }
@@ -1847,10 +1761,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   #bj-dealer-section .card.lg { width: 72px; height: 102px; }
   .uth-result-panel .card.sm { width: 44px; height: 62px; }
   /* Even bands centre the dealer in its half, so it needs no extra bottom margin. */
-  /* The face-down dealer's value line is a hidden spacer (.hand-val-ghost) reserving the reveal
-     height. On the tight mobile play screens, collapse it to reclaim the dealer-card-to-separator gap:
-     the slack the bet inlay box + action buttons now need under a full mod banner. The reveal
-     re-renders to its own visible-value layout, so nothing is clipped there. */
+  /* The dealer's hidden total normally keeps its space. On phones that space is needed for the
+     buttons, so close it up. */
   #bj-dealer-section .hand-val-ghost { height: 0 !important; min-height: 0 !important; margin: 0 !important; line-height: 0 !important; }
   .bj-split-aside { margin-bottom: 2px; }
   .bj-split-aside .card.sm { width: 40px; height: 56px; }
@@ -1882,15 +1794,12 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* UTH showdown: override inline divider margins */
   .uth-result-panel .uth-cards-col .divider { margin: 2px 0 !important; }
   .uth-result-panel .uth-hand-name { font-size: 1.05rem !important; margin-top: 1px !important; }
-  /* ── Short-screen button visibility ──────────────────────────────────────────
-     Keep bottom-anchored buttons (Next Hand, raises) above the status bar once iOS
-     chrome (Dynamic Island + Safari toolbar) shrinks the window. Tested in WebKit
-     via npm run test:webkit. */
+  /* ── Short phones
+          Keep the bottom buttons visible when Safari's toolbar takes up space. Test with npm run
+          test:webkit. */
   /* BJ result (non-split): tighten the inline dealer/player stack + shrink result cards. */
   .panel > div[style*="gap:16px"] { gap: 6px !important; margin-bottom: 4px !important; }
-  /* Result screens (BJ result, UTH fold/showdown): distribute leftover felt evenly between
-     the headline, the hands stack, and the bottom cluster, instead of pooling it all in one
-     band above the Total box. Desktop gets the same treatment in its ≥880-height tier. */
+  /* Result screens: spread the spare space evenly between the headline, the cards and the buttons. */
   .uth-result-panel > .result-head,
   .panel:has(> div[style*="gap:16px"]) > .result-head { margin-top: auto; }
   .uth-result-panel > .uth-cards-col { margin-top: auto; margin-bottom: auto; }
@@ -1901,11 +1810,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(> div[style*="gap:16px"]) > .game-controls:last-child { margin-top: 0; }
   .panel > div[style*="gap:16px"] .card.sm { width: 48px; height: 68px; }
   .panel > div[style*="gap:16px"] .hand-val { font-size: 1.4rem !important; }
-  /* Tiny result/summary cards (UTH showdown, BJ split & multi-hand results, non-split
-     BJ result): push the corner indices hard into the corners and tuck the corner suit
-     up snug under the rank, freeing the most center space on the smallest cards. The
-     `.card` keeps specificity (0,3,0) at/above the global `.card.sm .ctl` so it wins
-     here by source order; covers both sm and md cards in these contexts. */
+  /* Small cards on result screens: push the numbers into the corners to leave more room in the
+     middle. The extra .card in the selector is needed to beat the general small-card rule. */
   .uth-result-panel .card .ctl,
   .bj-sr-hands .card .ctl, .bj-sr-dealer .card .ctl,
   .bj-split-aside .card .ctl,
@@ -1935,18 +1841,15 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   body.deck-emoji .ct-s::after { font-size: 0.72em; }
 }
 
-/* Results: taller phones leave bottom slack (≈62px at 812h, ≈102px at 852h, vs only ≈30px
-   on the 780h support floor). Spend that slack on bigger gaps between the stacked elements
-   rather than leaving dead space at the bottom. Tiered by height so the 360×780 floor (which
-   has little slack and must fit without scrolling) keeps its tight 8px gap. */
+/* Results on taller phones: use the extra height for bigger gaps. The smallest phone (360×780)
+   keeps its 8px gap because there's no room to spare. */
 @media (max-width: 480px) and (min-height: 800px) {
   .panel.results-panel { gap: 12px; }
   /* Keep the title centered between the results box and the chart top (see base rule). */
   .results-panel #dist-title { margin-top: 4px !important; margin-bottom: 18px !important; }
   .results-panel .dist-bars { height: 58px; }
-  /* Anchored controls free a band of felt on the result screens; spend it on modestly bigger cards + text
-     (control-position parity keeps the box/button pinned regardless). Tiered: floor 360×780 stays small,
-     and the growth is capped to fit the tightest tested device, iPhone 15 393×852 with Safari chrome. */
+  /* Use the spare space for slightly bigger cards. The limit is an iPhone 15 (393×852) with
+     Safari's toolbar showing. */
   .uth-result-panel .card.md, .uth-result-panel .card.sm { width: 46px; height: 64px; }
   .uth-result-panel .card.md .csuit, .uth-result-panel .card.sm .csuit { font-size: 1.2rem; }
   .uth-result-panel .card.md .ct-r, .uth-result-panel .card.sm .ct-r { font-size: 0.84rem; }
@@ -1959,10 +1862,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel > div[style*="gap:16px"] .hand-val { font-size: 1.55rem !important; }
 }
 @media (max-width: 480px) and (min-height: 845px) {
-  /* Tall phones have a little spare felt, but the async chart still makes the screen tall, so keep
-     gaps + hero modest enough that the whole results screen fits without scrolling (it must fit the
-     393×852 floor; the racy old test hid the overflow). The chart keeps a bit more bottom margin so
-     the bucket labels clear the share box. */
+  /* Everything has to fit on an iPhone 15 without scrolling once the chart loads, so keep these
+     modest. */
   .panel.results-panel { gap: 13px; }
   .results-panel #dist-title { margin-top: 6px !important; margin-bottom: 20px !important; }
   .results-panel .results-tier { font-size: 1.15rem; }
@@ -1970,16 +1871,10 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .results-panel .results-streak { font-size: 1.4rem; }
   .results-panel .dist-bars { height: 62px; margin-bottom: 16px; }
 }
-/* Short phones (360×780) have the smallest panel gap, so the chart's bucket labels (22px below
-   the bars, out of flow) nearly touch the share box. Add chart bottom margin to clear them,
-   funded by the ~30px of bottom slack on this floor. Taller phones already have the room via
-   the bigger panel gap above, so this is scoped to short windows only. */
+/* Short phones: leave room below the chart so its labels don't touch the share box. */
 @media (max-width: 480px) and (max-height: 799px) {
-  /* Short phones (360×780): the "You" marker sits ~20px above the bars and was overlapping the
-     "Score Distribution" title. Add top room so it clears the title, and shrink the hero chips to
-     fund that height (so the screen still fits with no scroll). margin-bottom still clears the
-     bucket labels from the share box. The taller bars + roomier gaps here are funded by the hero's
-     surrounding slack (it stops greedily centering in dead space), keeping the no-scroll floor. */
+  /* Short phones: leave room above the chart so the "You" label doesn't cover the title, and below
+     it for the labels. The smaller chip total makes up for the height. */
   .panel.results-panel .dist-bars { height: 48px; margin-top: 15px; margin-bottom: 21px; }
   .panel.results-panel .big-chips { font-size: 2.8rem !important; }
   /* Floor: keep the title centered (see base rule). Its bigger .dist-bars top margin (15px)
@@ -1988,10 +1883,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 }
 
 /* ── Desktop / large screen ─────────────────────────────── */
-/* Goal: fill the wider window without growing it. Hard no-scroll inside
-   the panel (parallels the mobile philosophy). Extra space is absorbed by
-   chrome, fonts, padding, chips, roulette/board cells, and scoped card
-   growth only where the 1280x800 layout has measured slack. */
+/* Use the wider window without making it taller. Nothing inside the panel should scroll. Cards only
+   grow where there was spare room at 1280×800. */
 /* Real desktops (>=1280) have room for a wider fixed bet box; 1024 keeps 350 so Clear + box + All In
    still flank without clipping in the tightest panel. */
 @media (min-width: 1280px) { :root { --bet-box-w: 420px; } }
@@ -2004,10 +1897,9 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   :root { --btn-h: 46px; --btn-fs: 1.35rem; --btn-px: 16px; }
   .app { max-width: clamp(620px, 56vw, 880px); padding: 16px 16px; }
   .window {
-    /* min-height (not a fixed height) so the window stays at the framed clamp size when content
-       fits: preserving the XP look: but GROWS when content is genuinely taller than it (a short
-       window, or a user's enlarged browser/OS fonts). The page then scrolls vertically so every
-       button stays reachable, instead of the panel clipping the bottom one off-screen. */
+    /* A minimum, not a fixed height. The window normally stays this size, but it grows if the
+       content needs it, e.g. with large browser fonts. Then the page scrolls so the buttons can
+       still be reached. */
     min-height: clamp(700px, calc(100svh - 32px), 960px);
     box-shadow:
       inset 1px 1px 0 var(--highlight),
@@ -2015,9 +1907,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
       0 0 0 1px rgba(0,0,0,0.5),
       0 18px 50px rgba(0,0,0,0.55);
   }
-  /* flex:1 0 auto (fill when content is short, never shrink below content when tall) + no overflow
-     clip lets a too-tall panel push the window taller and the page scroll, rather than clipping the
-     bottom button. Mirrors the mobile shell. Horizontal bleed is still caught by body overflow-x. */
+  /* Lets a tall panel make the window taller, so the bottom button isn't cut off. */
   .panel { padding: 6px 22px; flex: 1 0 auto; min-height: 0; gap: 4px; }
   .panel.cream { padding: 10px 24px; }
   .divider { margin: 2px 0; }
@@ -2101,12 +1991,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-split-active ~ div .irow,
   #bj-player-hand ~ * .irow { margin-top: 4px !important; padding: 4px 12px !important; }
 
-  /* BJ normal play: scale dealer/player cards + UI up to pull in the centered
-     slack between the dealer divider, the player hand, and the buttons. Scoped
-     to #bj-player-hand so the dense 4-way split (already tight) is untouched.
-     Card width is held in check by the multi-card fan on the narrow 1024 panel,
-     so height grows a little more than width; the widest sizes are gated to
-     wider windows below. Daily-mod banner and progress dots are left alone. */
+  /* Blackjack: bigger cards to fill the space. Only for a single hand, because split hands are
+     already tight. Wider cards are only used in wider windows, further down. */
   /* Even bands: the player block matches the dealer band (both .vband flex:1) so the middle divider
      stays dead-centre between the top and bottom dividers. (Was content-sized + margin-auto group-centered.) */
   .panel:has(#bj-player-hand) > div:has(#bj-player-hand) { flex: 1 1 0 !important; }
@@ -2242,10 +2128,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .uth-summary { font-size: 1.15rem; }
 
   /* ── UTH bet panel: scale up to fill the empty bottom on desktop ── */
-  /* Tuned for 1280×800. Larger viewports get further bumps in the 1440+
-     and 1920+ blocks below. Summary is a natural one-line block (no flex);
-     remaining slack at larger viewports gets eaten by the ptable/chip/dot
-     scale-ups, not by an invisible padding band around the summary text. */
+  /* Sized for 1280×800. Bigger windows get bigger sizes below. */
   .panel:has(#uth-summary) { gap: 6px; justify-content: flex-start; }
   .panel:has(#uth-summary) #uth-summary { font-size: 1.4rem; margin: 0 !important; }
   /* chbtn flex-shrink: 1 lets the chips squish a hair when the panel is at its
@@ -2268,10 +2151,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* 4 sections + dividers + bet chips + actions: keep things tight */
 
   /* ── UTH showdown result (win/lose/fold) ──────── */
-  /* Cards scaled up to fill the short (800h) window; content vertically
-     centered so the larger residual on tall monitors balances top/bottom
-     instead of pooling at the bottom. Height-gated bumps below grow the
-     cards further on taller windows. */
+  /* Cards sized for an 800px tall window, with everything centred. Taller windows get bigger cards
+     below. */
   .uth-result-panel { min-height: 0 !important; padding: 5px 28px !important; gap: 2px !important; }
   .uth-result-panel > .divider { margin: 2px 0; }
   .uth-result-panel .result-hl { font-size: 1.55rem; margin-bottom: 0; }
@@ -2319,9 +2200,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#uth-summary) > #db,
   .panel:has(.ptable) > #db,
   .panel:has(#r-bets-zone) > #db { max-width: var(--act-btn-w); }
-  /* Roulette packs Clear + box + Place Bet + All In on ONE line: the box shrinks to 200px (its parity
-     is a bj/uth-only guarantee), Clear + All In are content-sized, and Place Bet flex-grows so it's the
-     largest of the three buttons. (Phones stack the bet-row via the order rules instead.) */
+  /* Roulette fits Clear, the bet box, Place Bet and All In on one line. The box shrinks to 200px
+     and Place Bet takes the rest. */
   /* nowrap keeps all four on one line; the box (flex-shrink:1) absorbs the overflow on the tight 1024
      panel, shrinking from 200px so Place Bet (whose nowrap text can't shrink) never wraps. */
   .panel:has(#r-bets-zone) .bet-row { flex-wrap: nowrap; }
@@ -2354,40 +2234,26 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .results-panel .res-row .iv { font-size: 1.1rem; }
   .results-panel .res-net { font-size: 1.3rem !important; }
   .results-panel .lb-row { padding: 2px 16px !important; }
-  /* Tight base values (the only desktop here is 1280×800, height < 880, ~no slack with the
-     chart). The narrower share box wraps one extra line, so trim the chart margins + share
-     line-height to claw that back. Taller windows override .dist-bars / .share-box below. */
+  /* There's almost no spare height at 1280×800 once the chart shows, so margins and line height are
+     small here. Taller windows get more below. */
   .results-panel .share-box { font-size: 0.96rem; padding: 5px 12px; line-height: 1.2; }
-  /* Split top/bottom so the title centers between the results box (margin-bottom:0 above)
-     and the chart's topmost element (the "You" marker, ~20px above the bars). The split
-     tracks .dist-bars margin-top per height tier (22/18/16px below) so the gaps stay even;
-     this base value pairs with the 22px margin (1024×640 / 1280×800). */
+  /* Centre the chart title between the box above and the "You" label below. If the chart's top
+     margin changes, change this too. */
   #dist-title { margin-top: 6px !important; margin-bottom: 3px !important; }
-  /* Top margin must clear the You line/label (~20px ABOVE the bars, out of flow) so it doesn't
-     overlap the Score Distribution title; bottom margin must clear the bucket labels (~22px
-     BELOW the bars) and leave a gap before the share box. Both overhangs are out of flow, so the
-     margins carry them. */
+  /* The "You" label sits above the bars and the number labels sit below them. Neither takes up
+     space of its own, so these margins make room for them. */
   .dist-bars { height: 34px; margin: 22px 4px 27px; }
-  /* Cap the results column to a centred ~620px so the share box, Copy button, result rows
-     and chart don't stretch super-wide on big windows (the felt frames them). On narrower
-     desktop windows the window is itself < this width, so the cap simply doesn't bite:
-     side-whitespace appears only where there is spare width. */
-  /* width:100% is REQUIRED: auto margins on a column flex item disable align-items:stretch,
-     so without a definite width the item shrinks to content. #dist-chart's bars are flex:1 with
-     no intrinsic width (their labels are absolutely positioned), so it would collapse to slivers. */
+  /* Keep the results to about 620px wide so they don't stretch across big windows. */
+  /* width:100% is needed. Without it the chart shrinks to almost nothing, because auto margins turn
+     off stretching. */
   .results-panel .game-manifest,
   .results-panel #dist-title,
   .results-panel #dist-chart { width: 100%; max-width: 620px; margin-left: auto; margin-right: auto; }
-  /* Share box + its Copy & Share button (wrapped in .share-cluster): a centred card ~half the
-     window wide, scaling WITH the window so every desktop size matches the 1920 narrow-card look
-     (not just the big ones). min-width keeps the longest share line ("Finished with N chips
-     (Top X%)") from wrapping on the narrowest (1024) window. width:50% is of the panel content
-     box; both children stretch to fill it, so the button stays locked to the share box width.
-     gap:4px preserves the tight box→button spacing the tight 1280×800 layout needs. */
+  /* The share box takes half the width, centred. The minimum keeps its longest line from wrapping
+     at 1024px. */
   .results-panel > .share-cluster { width: 50%; min-width: 340px; max-width: 460px; gap: 4px; margin-left: auto; margin-right: auto; }
-  /* .results-hero (flex:1) absorbs the slack between the banner and the box and floats
-     the tier/chips/streak centered in it, so the manifest/chart/share/button group settles
-     at the bottom. No auto-margins here: they'd claim the free space and starve that grow. */
+  /* .results-hero takes up all the spare height, so don't add auto margins here or they'll take
+     some of it. */
 
   /* ── Dev stats / borrow / 5-card poker ────────── */
   /* Devstats has lots of slack: base font rules absorb it.
@@ -2491,9 +2357,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel > div[style*="gap:16px"] .card.sm .ct-r { font-size: 1.12rem; }
   .panel > div[style*="gap:16px"] .card.sm .ct-s { font-size: 0.95rem; }
   .panel > div[style*="gap:16px"] .card.sm .ct-r[data-r="10"] { font-size: 0.9rem !important; }
-  /* Center the BJ win-result head (banner + dots stay pinned at the top). The headline+chip
-     block carries auto-margins top AND bottom so its slack splits evenly above (to the divider)
-     and below (to the cards): the whole unit floats vertically centered between them. */
+  /* Blackjack result: centre the headline between the divider and the cards. */
   .panel:has(> div[style*="gap:16px"]) > .result-head { margin-top: auto; margin-bottom: auto; }
   .panel:has(> div[style*="gap:16px"]) > .btn-gold:last-child { margin-bottom: auto; }
   .panel:has(> div[style*="gap:16px"]) .hand-val { font-size: 1.5rem !important; }
@@ -2506,19 +2370,16 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* ── Tall desktop (1024×880+): fill more slack on the UTH bet panel.
    Chip/font scale-ups use the SAME chbtn width as the base so the chip row
    always fits the narrow (1024 wide → 576px inner) panel without wrapping. */
-/* Short desktop windows (e.g. 1280x800, 1024x640): the big desktop card slots make the BJ bet-table
-   too tall to fit, overflowing the panel and pushing the chip selector ~76px below where the (more
-   compact) UTH pay table puts it. Shrink the slots here so BJ fits like UTH and the chips align. */
+/* Short desktop windows: smaller empty card spaces, so Blackjack fits and its chips line up with
+   Hold'em's. */
 @media (min-width: 1024px) and (max-height: 879px) {
   .panel:has(> #db:last-child) .bj-bet-table { gap: 6px; padding: 4px 0; }
   .panel:has(> #db:last-child) .card-slot { width: 56px; height: 78px; }
   .panel:has(> #db:last-child) .bj-bet-slot-lbl { font-size: 1rem; }
   .panel:has(> #db:last-child) .felt-rules { font-size: 0.95rem; padding: 4px 0; }
 }
-/* Short desktop windows (e.g. 1024×640 landscape) lack the vertical room for the full split cards, so the
-   active hand would spill into the bet box. Shrink the split cards just here (only where forced) so the
-   active hand clears the controls: every taller window keeps the full size. */
-@media (min-width: 1024px) and (max-height: 720px) {
+/* Short desktop windows: smaller split cards, so the totals below them stay visible. */
+@media (min-width: 1024px) and (max-height: 879px) {
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg,
   .bj-split-active .card.lg { width: 72px; height: 100px; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .csuit,
@@ -2631,11 +2492,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   /* Roulette spin: wheel up to its native 300px (sharp); transient screen. */
   .panel:has(#rwheel) #rwheel { width: 300px; height: 300px; }
 
-  /* Final results: scale up on taller windows. Open the gaps between the stacked elements so
-     the group isn't cramped, and pay for it by shrinking the share box and trimming the chart
-     margins (with the distribution chart shown the panel is nearly full, so this stays roughly
-     height-neutral rather than overflowing). Result rows + chip number are kept compact here so
-     the larger chart-to-share gap fits even with a long daily modifier (which wraps the share box). */
+  /* Results on taller windows: bigger gaps, paid for with a smaller share box and chart margins.
+     The rows stay small because a long modifier name can add a line to the share box. */
   .results-panel { gap: 6px !important; }
   .results-panel .big-chips { font-size: 4.4rem !important; }
   .results-panel .results-tier { font-size: 1.6rem; }
@@ -2798,9 +2656,7 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(.r-res-num) .res-row,
   .panel:has(.r-res-num) .game-manifest > div { font-size: 1.3rem; }
 
-  /* Final results: tallest windows. Slightly wider gaps; share box + chart margins trimmed
-     to keep it from overflowing when the chart is present. Result-row padding stays modest so
-     the chart's reserved top/bottom label margins fit (esp. the narrow-tall 1024×1080). */
+  /* Results on the tallest windows: slightly bigger gaps, still leaving room for the chart. */
   .results-panel { gap: 8px !important; }
   .results-panel .big-chips { font-size: 5.6rem !important; }
   .results-panel .results-tier { font-size: 1.85rem; }
@@ -2921,15 +2777,10 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#uth-summary) .ppay  { font-size: 1.05rem; }
 }
 
-/* ── Large-display scaling ──────────────────────────────────────────────
-   The window caps at ~880×960px, so on a 1440p/4K monitor it floats small
-   on a sea of desktop. Zoom the whole app uniformly to fill more of the
-   screen. `zoom` (unlike `transform: scale`) reflows cleanly and keeps
-   fonts crisp + hit-areas correct. Gated on width AND height so a short-
-   but-wide ultrawide (e.g. 3440×1440) can't zoom itself into vertical
-   scroll: the capped 960px window × zoom must still fit the viewport.
-   Note most 4K monitors run at 150% OS scaling → a 2560×1440 CSS viewport,
-   which is exactly the first step. True 4K-at-100% hits the second.       */
+/* ── Big monitors
+      The window stops growing at about 880×960, which looks tiny on a large monitor, so zoom
+      everything in. This checks the height too, so a wide but short monitor doesn't end up
+      scrolling. A 4K monitor at the usual 150% scaling counts as 2560×1440. */
 @media (min-width: 2560px) and (min-height: 1400px) {
   .app { zoom: 1.25; }   /* 960px window → ~1200px, fits 1440px tall */
 }

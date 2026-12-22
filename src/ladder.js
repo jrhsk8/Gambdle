@@ -1,16 +1,14 @@
-// The Ladder minigame: a hi-lo card-streak climb, plus its screen rendering.
-// One shared seeded 8-card sequence per day (1 face-up start + up to 7 calls).
-// Each correct call climbs a rung of the fixed multiplier ladder; a wrong call
-// or a tie crashes the run. Cash out any time from rung 1. On ladder_free mod
-// days the entry is house money: crash costs nothing, cash out keeps the full pot.
+// The Ladder: guess whether the next card is higher or lower. Each right guess climbs a step and
+// raises the prize. A wrong guess or a tie ends the run. The player can cash out after the first
+// step.
+// Everyone gets the same 8 cards each day. On free days, losing costs nothing and cashing out keeps
+// the whole prize.
 
 // ─── THE LADDER LOGIC ─────────────────────────────────────────
 
 const LADDER_MULTS = [1.5, 2.2, 3.2, 5, 8, 13, 21];
 
-// Reads the day's shared 8-card sequence. DEAL.ladderCards is drawn LAST in the
-// seeded sequence (see core.js genDeal), so nothing here may change how/when it's
-// drawn. Logic and render code call this instead of reaching into DEAL directly.
+// The day's 8 cards. Use this and not DEAL directly.
 function _ladCards(){ return DEAL.ladderCards; }
 
 // Rank order for hi-lo: RANKS is already ordered 2..A, so the index is the value (A high).
@@ -27,26 +25,19 @@ function ladCallCorrect(cur, next, dir){
 // multipliers never compound rounding error.
 function ladPotAt(stake, rung){ return rung === 0 ? stake : Math.round(stake * LADDER_MULTS[rung - 1]); }
 
-// Max standalone stake: 25% of stack (min 25, never above the stack itself).
-// The rule itself lives in bet.js; this just feeds it the live stack.
+// The most you can bet: 25% of your chips, but at least 25. The rule is in bet.js.
 function ladMaxStake(){ return ladderMaxStake(S.chips); }
 
-// ─── LADDER FREE-ENTRY POLICY ─────────────────────
-// Everything callers need to know about whether this is a free (house money) run.
-// "Is this free" can be asked two ways, and they mean different things:
-//   · getMod('ladder_free') is today's modifier: is the day running a free bonus
-//     round at all? Read directly by code that needs an answer before a Round
-//     exists yet (routing, the roulette advance prompt).
-//   · S.ladFree is the active Round's entry mode, set once by ladStakeCommit() when
-//     a run starts and unchanged for the rest of that run (climb/settle/share), even
-//     if the day's modifier reads differently later.
+// ─── FREE ENTRY ─────────────────────────────────────────────────────────────
+// There are two ways to ask "is this free?":
+//   getMod('ladder_free')  is today a free Ladder day? Use this before a run starts.
+//   S.ladFree              did this run start free? Set once at the start and never changed.
 function ladderMode(){
   const modFree = getMod('ladder_free');
   // Before commit, "free" previews today's mod; after commit it's the latched S.ladFree.
   const free = S.ladPhase === 'bet' ? !!modFree : S.ladFree;
-  // The generic bet-guard (bet.js) asked for the Ladder. On a free day its "cap" isn't
-  // meaningful (the stake is locked, not chosen); guard.label is only used on standalone
-  // days, so the free-day readout composes its own "FREE <stake>" wording instead.
+  // The bet limit for the Ladder. On free days the bet is fixed, so the screen shows "FREE" and the
+  // amount in place of the limit.
   const guard = betGuard('ladder', S.chips, {});
   return {
     free,
@@ -59,8 +50,7 @@ function ladderMode(){
     label: guard.label,
     // Free entry locks the stake (no chip picker); standalone lets the player choose.
     canEditBet: !free,
-    // Chip delta if a run of this mode crashes: nothing lost on a free run, the stake
-    // lost on a standalone one. Non-crash outcomes use the rung's pot (ladPotAt) instead.
+    // What a crash costs: nothing on a free run, the whole bet on a paid one.
     crashDelta: free ? 0 : -S.ladBet,
     // Whether today runs a free bonus round at all, independent of whether a Round
     // has started (used by flow.js routing and the roulette advance prompt).
@@ -68,9 +58,8 @@ function ladderMode(){
   };
 }
 
-// Commits the stake and starts the climb. On ladder_free mod days the entry is
-// locked to the mod value (house money: S.ladFree). Standalone stakes must be
-// within [25, ladMaxStake()].
+// Places the bet and starts the climb. On free days the bet is fixed by the modifier. Otherwise it
+// must be between 25 and ladMaxStake().
 function ladStakeCommit(){
   if (S.ladPhase !== 'bet') return;
   const mode = ladderMode();
@@ -103,10 +92,8 @@ function ladCashOut(){
   _ladSettle('cash');
 }
 
-// PURE: the chip outcome of a settled run, no S, no DOM, no credit applied.
-// (outcome, bet, rung, free) -> {delta, result}. Free entry: a crash costs
-// nothing and a non-crash keeps the full pot; a staked run risks the bet
-// (crash loses it, cash-out/top nets pot minus bet).
+// PURE: works out the result of a finished run. On a free run, a loss costs nothing and a win keeps
+// the whole prize. On a paid run, a loss costs the bet and a win is the prize minus the bet.
 function resolveLadder(outcome, bet, rung, free){
   const pot = ladPotAt(bet, rung);
   const delta = outcome === 'crash' ? (free ? 0 : -bet)
@@ -114,10 +101,8 @@ function resolveLadder(outcome, bet, rung, free){
   return { delta, result: outcome };
 }
 
-// Turns a settlement delta into ledger entries for applyLedger: positive
-// credits the net, negative debits it, zero is a no-op. Shared by the live
-// settle (_ladSettle) and the replay engine. Ladder is the only game whose
-// ledger can carry a debit.
+// Turns the result into a payout. The Ladder is the only game that can take chips here, because its
+// bet isn't taken at the start.
 function ladderAward(delta){ return delta>0 ? [mkCredit(delta, 'ladder')] : delta<0 ? [mkDebit(-delta, 'ladder')] : []; }
 
 // Ends the run: applies the chip delta and records ladResult for recalcChips,
@@ -135,33 +120,27 @@ function _ladSettle(outcome){
   _ladAfterAction(outcome === 'cash' ? 'chips' : 'card');
 }
 
-// Repaints the screen after a player action: surgical zone updates if the
-// screen is live, otherwise nothing (logic-only unit tests skip it since
-// there's no DOM). `snd`: 'chips' for stake/cash-out money events, 'card'
-// when a card after the first is revealed (climb / crash / top).
+// Updates the screen after a move. Does nothing if the screen isn't showing, which happens in some
+// tests. `snd` is 'chips' for betting and cashing out, or 'card' for a new card.
 function _ladAfterAction(snd){
   if (typeof document === 'undefined' || S.screen !== 'ladder' || typeof render !== 'function') return;
   if (snd === 'card' && typeof sndCard === 'function') sndCard(120);
   else if (snd === 'chips' && typeof sndChip === 'function') sndChip();
-  // Only the six zones repaint (no full render mid-run, so no flash and a fixed
-  // layout); patchZones falls back to a full render() if a zone is missing.
+  // Updates the six parts of the screen, or redraws everything if one is missing.
   const zones = { [DOM.ladHead]:_ladHeadHTML, [DOM.ladStrip]:_ladStripHTML, [DOM.ladRead]:_ladReadoutHTML,
                   [DOM.ladCards]:_ladCardsHTML, [DOM.ladMsg]:_ladMsgHTML, [DOM.ladAct]:_ladActionsHTML };
   if (patchZones(zones, { noAnim: true })) updateChipDisplay();
 }
 
-// Resets Ladder state to its fresh-day defaults. `reason` follows the
-// reset(reason) rules in core.js. Only ever called with 'dev-jump' (the
-// dev Jump submenu and devLadder()): Ladder runs once per day, so normal play
-// never needs to reset it.
+// Starts the Ladder over. Only the dev menu uses this, since it's played once a day.
 function resetLadderRun(reason){
   S.ladPhase = 'bet'; S.ladBet = 0; S.ladFree = false;
   S.ladIdx = 0; S.ladRung = 0; S.ladResult = null;
 }
 
-// ─── THE LADDER RENDER ────────────────────────────────────────
-// Fixed skeleton: six zones with stable ids and constant min-heights so nothing
-// moves between phases; only zone contents swap (see styles.css .lad-*).
+// ─── DRAWING THE LADDER ─────────────────────────────────────────────────────
+// The screen has six parts with fixed heights, so nothing moves when the content changes. See
+// .lad-* in styles.css.
 
 GAMES.ladder.screen = screenLadder;
 // No GAMES.ladder.rulesFor: Ladder has no per-game rule bundle. It reads
@@ -181,10 +160,8 @@ function screenLadder(){
   </div>`;
 }
 
-// ─── PHASE -> RENDERER TABLE ──────────────────────
-// One row per phase ('bet'/'climb'/'done'), one column per zone (head, strip,
-// readout, cards, msg, actions). Each zone builder below is a one-line lookup
-// into this table instead of its own phase switch.
+// ─── WHAT EACH PHASE SHOWS ──────────────────────────────────────────────────
+// One row per phase (bet, climb, done), with a function for each part of the screen.
 const _LAD_PHASE = {
   bet: {
     head: () => `<span class="lad-hl">THE LADDER</span>`,

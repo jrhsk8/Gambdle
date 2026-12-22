@@ -1,20 +1,11 @@
-// ─── SUPABASE ADAPTER ─────────────────────────────────────────────────────────
-// The single place that talks to the backend. Every Supabase call (Edge Functions, RPCs, REST
-// tables) goes through here, so URL building, the default headers, the optional request timeout,
-// and the try/catch live in ONE place instead of being re-derived at every call site. Pure I/O: it
-// never reads or writes S, touches the DOM, or makes policy decisions. Per-site policy (the dev/test/
-// backlog skips, the localStorage dedup, the local-draw fallbacks, which failure means what) stays
-// at the call site; this only answers "is the backend configured?" and "here's the Response, or
-// null if the request never completed."
-//
-//   sbConfigured()       → false when SUPABASE_URL is the unset placeholder (the universal gate)
-//   sbFetch(path, opts)  → the Response, or null on network error / abort / timeout / unconfigured
-//   sbJson(path, opts)   → parsed JSON, or null on any failure / non-2xx / parse error
-//
-// opts: { method='GET', body (auto-JSON.stringified unless already a string), headers (merged OVER
-// SUPABASE_HEADERS), timeout=0 (ms; >0 arms an AbortController, matching the old per-site 5s timer),
-// keepalive }. `path` is appended to SUPABASE_URL, e.g. sbFetch('/functions/v1/spin', {...}).
-// fetch is invoked synchronously (no await precedes it) so the fetch-spy tests still capture it.
+// ─── SUPABASE REQUESTS ──────────────────────────────────────────────────────
+// Every request to the backend goes through here. These functions only send and receive. Deciding
+// when to send, and what a failure means, is up to the caller.
+//   sbConfigured()       is a backend set up?
+//   sbFetch(path, opts)  the response, or null if the request never finished
+//   sbJson(path, opts)   the parsed JSON, or null if anything went wrong
+// opts: method, body, headers, timeout in ms (0 means none), keepalive.
+// See .claude/SUPABASE.md.
 
 function sbConfigured(){ return SUPABASE_URL !== 'YOUR_SUPABASE_URL'; }
 

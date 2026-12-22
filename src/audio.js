@@ -1,15 +1,10 @@
 // ─── AUDIO ──────────────────────────────────────────────────────────────────
-// All sound playback: defensive HTMLAudioElement helpers (a throwing/blocked
-// play() must never strand the game mid-deal), the named snd* effects, and the
-// Web Audio roulette-ball synth. Everything honors the 'mute' pref.
+// All sound. Nothing here may throw or wait forever, because the deal waits on some of these
+// sounds. Everything obeys the mute setting.
 
-// Plays an HTMLAudioElement defensively. Audio is never essential, but every sound call fires from
-// inside a setTimeout chain that drives game flow (deal, dealer reveal, the blackjack celebration,
-// next-hand advance), so a sound that THROWS strands the game with no way to advance. A privacy /
-// tracking-protection tool or an older browser can make play() return undefined instead of a Promise
-// then `.catch` throws "Cannot read properties of undefined" · and play() can also throw outright.
-// We guard both: returns the play() Promise when there is one (so gated callers like sndShuffle can
-// attach their own handler), else null. onReject fires when play() did not yield a usable Promise.
+// Plays a sound without ever throwing. Some browsers and privacy tools make play() fail or return
+// nothing, and an error here would freeze the game partway through a hand. onReject runs if the
+// sound couldn't play.
 function _safePlay(a,onReject){
   try{
     const p=a&&a.play();
@@ -35,13 +30,9 @@ function sndShuffle(cb){
     let done=false;
     const once=()=>{if(!done){done=true;cb();}};
     a.onended=once;a.onerror=once;
-    // The deal is gated on this callback: bj/uth/poker leave the 'dealing' lock only when it
-    // fires, so it must run even if the audio stalls. play() can resolve yet never emit
-    // 'ended'/'error' (tab backgrounded mid-clip, a suspended/throttled element, or iOS's
-    // per-session HTMLAudioElement limit after many new Audio() calls in a hand). Without a ceiling
-    // the game hangs forever on the dealing screen with a disabled Deal button. 2000ms clears the
-    // ~1s clip so normal playback is never cut short; the clip keeps playing (we don't pause it),
-    // only the cards deal early in the rare stall.
+    // Cards are only dealt once the shuffle sound finishes. Sometimes a browser never reports that
+    // it finished, which would freeze the game, so carry on after 2 seconds anyway. The sound is
+    // about 1 second long.
     setTimeout(once,2000);
     // If play() can't yield a Promise (blocked/overridden media API), _safePlay calls onReject so the
     // 800ms fallback still deals the cards instead of throwing and stranding the game on 'dealing'.
@@ -53,7 +44,7 @@ function sndShuffle(cb){
 function sndBigWin(){playMp3('assets/sounds/bigwin.mp3');}
 
 let _ac=null;
-// Lazy-init the shared AudioContext (one per page life). iOS and some browsers require a user
-// gesture before creating or resuming AudioContext; resume() here is safe to call repeatedly.
+// Creates the shared AudioContext the first time it's needed. iOS only allows this after a tap.
+// Safe to call more than once.
 function getAC(){if(!_ac)_ac=new(window.AudioContext||window.webkitAudioContext)();if(_ac.state==='suspended')_ac.resume();return _ac;}
 

@@ -1,18 +1,8 @@
-// ─── CONTENTS ──────────────────────────────────────────────────────────────
-//   Standalone poker hand evaluator: rankPoker · cardNum · handScore · bestOf7
-// ─────────────────────────────────────────────────────────────────────────
+// Ranks poker hands: rankPoker, cardNum, handScore, bestOf7. Used by Hold'em, 5 Card Poker and the
+// server's score check.
 //
-// The one evaluator used by every poker-family game in the codebase: UTH's showdown
-// (uth.js bestOf7 call), 5 Card Poker's payout (poker.js rankPoker call), and the
-// server-side replay Engine (engine.js bestOf7 call, via the bundle below). It has its
-// own module because it is used well outside UTH.
-//
-// Must stay pure: no reads of S, no DOM, no rng()/getMod() calls, no globals beyond the
-// plain function/card-shape inputs below. This file is concatenated verbatim into the
-// server replay bundle (tests/harness/build-engine-bundle.js derives its file list from index.html
-// and does not exclude this file, so it ships as part of the Node/Deno replay closure).
-// Anything impure here would desync live scoring from replayed scoring, or crash the
-// headless bundle outright.
+// Don't use S, the page, modifiers or random numbers in this file. It also runs on the server,
+// where those don't exist, and both sides must get the same answer.
 
 // Standard video poker hand evaluator (Jacks or Better threshold). Used by UTH's bestOf7
 // here and by 5 Card Poker in poker.js.

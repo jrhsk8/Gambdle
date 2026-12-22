@@ -1,11 +1,8 @@
-// ─── THE DEAL ────────────────────────────────────────────────────────────────
-// The day's shared, pre-drawn cards (CONTEXT.md: the "Deal"). buildDeal(seed) is the exact,
-// order-critical construction the replay engine also calls (engine.js:423); genDeal() layers the
-// test/seed overrides on top, and DEAL is built once at page load. Depends on core.js: mkRng,
-// buildDeck, shuffle, card, getRngSeed, _testActive. Loads right after core.js, and is bundled
-// into the Edge Function replay engine (tests/harness/build-engine-bundle.js). Public: buildDeal, DEAL.
-// ─────────────────────────────────────────────────────────────────────────────
-// Manual overrides for deck seeding (independent of the ?dev=true flag).
+// ─── THE DEAL ───────────────────────────────────────────────────────────────
+// The day's cards, drawn once when the page loads. Everyone gets the same ones. The server builds
+// them again with buildDeal() to check scores.
+//
+// To force specific cards while testing, turn this on:
 const ENABLE_CARD_SEEDING = false; // set to true to enable the overrides below
 
 // ─── TEST & SEEDING ────────────────────────────────────────────
@@ -76,41 +73,22 @@ function _applyUthDeckOverride(deck, hands) {
   return newDeck;
 }
 
-// Two extra decks for the BJ shoe, shuffled by a PRNG seeded independently of the main
-// draw sequence, so the base 104 cards and every poker/UTH draw stay byte-identical while
-// the shoe gains a tail it can fall back on. Deterministic per seed (identical for everyone
-// on a given day). Only ever consumed if a player draws past the base 104 (aggressive
-// wild-split play); without it, a draw past the end is undefined and would crash.
+// Two spare decks at the end of the blackjack shoe, for the rare player who splits enough to run
+// out. They use a separate random sequence, so they don't change anyone's normal cards.
 function _extendBjShoe(seed){
   const rng2=mkRng((seed^0x9e3779b9)>>>0);
   return shuffle(buildDeck(),rng2).concat(shuffle(buildDeck(),rng2));
 }
 
-// The pristine daily deal for an explicit RNG seed: the canonical card layout before any
-// test/seed overrides. genDeal() layers overrides on the base 104 then re-assembles; the
-// server's replay engine rebuilds from this same construction so client and server agree
-// card-for-card (see .claude/LEADERBOARD-INTEGRITY.md). PURE: (seed) -> fresh arrays, no S/DOM.
-// The RNG draw order matters and must not change: bjShoe shuffle, then the 3 poker decks, then
-// the uthDeck, then the ladder cards. _extendBjShoe seeds its own independent rng, so the
-// no-run-dry tail is appended without shifting the shared sequence (do not reorder these lines).
-// Per-hand BJ segment start. Each of the 3 BJ hands draws from its own fixed slice of the shoe, so a
-// split/hit/double in one hand never shifts another hand's cards (BJ hands are independent, like the
-// per-hand UTH slices), which also lets the future-seed checker evaluate each hand in isolation. Hand 0
-// still starts at index 0. The shoe (base 104 + 2-deck tail = 208) is far larger than 3 times a hand's
-// worst case (split-to-4 + dealer, about 30), so segments never overflow.
+// Builds every card for the day from its seed. PURE: changes nothing outside itself.
+// Never reorder these steps: blackjack shoe, poker decks, Hold'em deck, then Ladder cards. They
+// share one random sequence, so moving or adding a draw changes everything after it.
 //
-// ┌─ DEPLOY GATE, added 2026-06-19 ───────────────────────────────────────────────────────────────────┐
-// │ Per-hand segments apply only for RNG seeds from BJ_SEGMENT_CUTOVER onward; earlier seeds return     │
-// │ null and every caller falls back to the old continuous shoe (no per-hand cursor reset, unbounded    │
-// │ First-Ace / Soft-Landing swaps). This let the change ship mid-day without rejecting in-flight runs:  │
-// │ a run dealt on the old continuous client still replays identically on the new server for any         │
-// │ pre-cutover day (client/server cards match, avoiding the 2026-06-16 incident). Days already          │
-// │ started stayed continuous; only the next Phoenix day onward went segmented.                          │
-// │ Once old clients have cycled past the cutover and no pre-cutover day can resubmit (backlog never      │
-// │ submits), this can be simplified: delete the cutover check and the constant, drop the `seed` param,   │
-// │ and make the `if (seg !== null)` guards in bj.js / engine.js / seedcheck.js reset unconditionally.     │
-// └──────────────────────────────────────────────────────────────────────────────────────────────────┘
-// Pure: (shoeLen, hand, seed) -> start idx, or null when the seed predates the cutover (continuous shoe).
+// Each blackjack hand starts at its own spot in the shoe, so splitting or hitting in one hand
+// doesn't change the next. The shoe has 208 cards, which is far more than three hands can use.
+//
+// Days before BJ_SEGMENT_CUTOVER were dealt from one continuous shoe. For those bjSegStart returns
+// null and callers keep dealing where they left off, so archive days still play as they did.
 const BJ_SEGMENT_CUTOVER = 20260620; // first Phoenix day (YYYYMMDD) dealt in per-hand segments
 function bjSegStart(shoeLen, hand, seed){
   if(seed < BJ_SEGMENT_CUTOVER) return null;        // pre-cutover stays continuous (see note above)
@@ -121,19 +99,17 @@ function buildDeal(seed){
   const rng=mkRng(seed);
   const shoe=[];for(let i=0;i<2;i++)shoe.push(...buildDeck());
   const bjShoe=shuffle(shoe,rng).concat(_extendBjShoe(seed)); // base 104 + no-run-dry tail
-  // One fresh 52-card deck per Poker hand (so each hand's drawn 5 cards come from a pristine shoe);
-  // each shuffle advances the shared RNG sequence, keeping byte-alignment with server replay.
+  // A fresh deck for each 5 Card Poker hand. Keep these shuffles even though the game isn't live,
+  // because they are part of the shared random sequence.
   const pokerDecks=Array.from({length:3},()=>shuffle(buildDeck(),rng));
   const uthDeck=shuffle(buildDeck(),rng);
-  // The Ladder: one shared 8-card hi-lo sequence (1 first reveal + up to 7 called cards).
-  // MUST be the last rng consumer (no call after this): the draw order has to match replay exactly.
+  // The Ladder's 8 cards. This must stay the last random draw.
   const ladderCards=shuffle(buildDeck(),rng).slice(0,8);
   return{bjShoe,pokerDecks,uthDeck,ladderCards,rSpinOverride:null};
 }
 
-// Pre-generates all cards and spin data for the daily run: buildDeal() plus the test/seed
-// overrides. Overrides only ever touch the base 104 (the no-run-dry tail is split off and
-// re-appended), so they keep the appended decks pristine and the layout deterministic per day.
+// Builds the day's cards, then applies any test cards. Test cards only replace ones in the main
+// 104.
 function genDeal(){
   const seed=getRngSeed();
   const deal=buildDeal(seed);
@@ -171,8 +147,7 @@ function genDeal(){
     if(CARD_SEED_OVERRIDE.rSpin != null) rSpinOverride=CARD_SEED_OVERRIDE.rSpin;
   }
 
-  // Re-append the no-run-dry tail AFTER any test/seed overrides, so overrides only ever touch
-  // the base 104 and the appended decks stay pristine.
+  // Add the spare decks after any test cards, so test cards only change the main 104.
   bjShoe=bjShoe.concat(tail);
   return{bjShoe,pokerDecks,uthDeck,ladderCards,rSpinOverride};
 }

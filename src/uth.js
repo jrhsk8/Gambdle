@@ -1,8 +1,5 @@
-// Ultimate Texas Hold'em: dealing, player actions (raise/check/fold), blind and ante pay tables,
-// dealer qualify, and showdown settlement, plus this game's screen rendering.
-// The street flow (preflop, flop, turn) is driven by one table, UTH_STREET_GRAPH below, so the
-// buttons shown and the handlers that enforce legality can't disagree.
-// See .claude/ARCHITECTURE.md for the module map and the S/render() rules.
+// Ultimate Texas Hold'em: dealing, raising, checking, folding, payouts and drawing the screen.
+// UTH_STREET_GRAPH below lists what the player can do at each stage. See .claude/ARCHITECTURE.md.
 
 // ─── CONTENTS (grep the banner/function name; line numbers drift) ──────────
 //   UTH STATE: resetUTHHand · per-hand deck slices
@@ -13,9 +10,8 @@
 //    poker-eval.js, loaded just before this one; both this file and poker.js share it.)
 // ───────────────────────────────────────────────────────────────────────────
 
-// Blind bonus payout for a hand category (9 = Royal Flush down to 0 = High Card).
-// Base amounts are the standard UTH blind paytable. A modifier can extend the paytable to also
-// pay Three of a Kind / Two Pair, and/or boost every payout by a multiplier.
+// What the Blind bet pays for a hand (9 is a royal flush, 0 is a high card). Modifiers can make it
+// pay for three of a kind and two pair, or multiply every payout.
 function uthBlindDelta(cat,blind,mods={extended:getMod('uth_blind_extended'),boost:getMod('uth_blind_boost')||1}){
   const extended=mods.extended;
   const boost=mods.boost||1;
@@ -66,9 +62,8 @@ function resetUTHHand(reason){
   S.uthPrivate=null;
   S.uthRevealComm=0; S.uthPrevRevealComm=0;
 }
-GAMES.uth.reset = resetUTHHand; GAMES.uth.screen = screenUTH; GAMES.uth.nextHand = () => _nextHand(resetUTHHand); GAMES.uth.rulesFor = uthRulesFor; // registers this game's functions into the Game registry defined in core.js
-// Dispatched by patchBetUI when the bet changes: keeps the stake summary and blind pay table in
-// step with the staked Ante / Blind split.
+GAMES.uth.reset = resetUTHHand; GAMES.uth.screen = screenUTH; GAMES.uth.nextHand = () => _nextHand(resetUTHHand); GAMES.uth.rulesFor = uthRulesFor; // connect to the shared code (see GAMES in core.js)
+// Updates the bet summary and pay table when the bet changes.
 GAMES.uth.patchBet = function(bet){
   const us=document.getElementById(DOM.uthSummary);
   if(!us) return;
@@ -80,9 +75,8 @@ GAMES.uth.patchBet = function(bet){
   const pth=document.getElementById(DOM.uthPtHead);
   if(pth) pth.innerHTML = uthPayTableHead(blind);
 };
-// Runs when the page is refreshed mid-hand. Only the 'reveal' phase needs special handling: it
-// settles to the result panel after a beat, mirroring the live reveal timer. A refresh during an
-// active street (preflop/flop/turn) just re-renders that street as-is via the normal render path.
+// Runs when the page is refreshed during a hand. If the cards were being revealed, finish and show
+// the result. Otherwise the normal redraw is enough.
 GAMES.uth.resume = function(){
   if(S.uthPhase!=='reveal') return;
   runReveal({steps:[],finishAt:300,signal:()=>S.uthPhase==='reveal',onFinish:()=>{
@@ -97,10 +91,8 @@ function uthSkip(){ tx('uth','skip'); _skipHand('uth',{ante:0,blind:0,play:0,pla
 
 // ─── ULTIMATE TEXAS HOLD'EM LOGIC ────────────────────────────────────────
 
-// Initial deal for UTH: Player cards, Dealer cards (hidden), and Community cards (hidden).
-// The day's Hold'em rule bundle: a pure function of the mod accessor, mirroring roulette's spinModsFor
-// and the BJ bundle. The one place the UTH rule scalars and deal-shape flags are derived, shared by
-// live play and replay. blindExtended stays the raw accessor value; blindBoost keeps its ||1 default.
+// Today's Hold'em rules. `mod` looks up a modifier value. The game and the server's score check
+// both use this.
 function uthRulesFor(mod){
   return {
     doublePlay:    !!mod('uth_double_play'),
@@ -138,9 +130,8 @@ function uthDeal(){
   }else{
     const dk=DEAL.uthDeck,off=S.uthHand*9;
     S.uthHole=[dk[off],dk[off+1]];
-    // Triple Threat's third hole card comes from the deck's unused tail (27+), the same region
-    // Time Travel re-deals from. The two mods never run on the same day, so no collision; and
-    // the per-hand 9-card layout stays untouched, so test card overrides keep working.
+    // Triple Threat's third card comes from the unused end of the deck. Time Travel takes cards
+    // from there too, but the two are never on the same day.
     if(R.threeHole)S.uthHole.push(dk[27+S.uthHand]);
     // Sixth Sense's private 6th community card comes from the same unused tail (27+) Triple Threat /
     // Time Travel draw from. The mods never share a day, so the tail card can't collide.
@@ -173,9 +164,8 @@ function _uthPrivateShown(){ return S.uthRevealComm>=5; }
 // The player's showdown pool: 2 hole + 5 community, plus the Sixth Sense private card when active.
 // Dealer's pool is unchanged (the private card is the player's alone), so this only wraps the player side.
 function _uthPlayerPool(){ return [...S.uthHole, ...S.uthComm, ...(S.uthPrivate?[S.uthPrivate]:[])]; }
-// Sixth Sense render: the private card sits as a 6th card in the community row with a gold glow + a YOU
-// tag. Face-down until the turn (_uthPrivateShown), then the real card. _uthPrivCardHTML is the card
-// element alone (so the turn flip can swap it surgically); _uthPrivSlot wraps it with the tag.
+// Sixth Sense: the player's private card sits at the end of the community row with a gold glow and
+// a YOU tag. It stays face down until the turn.
 const _UTH_PRIV_GLOW='box-shadow:0 0 0 2px var(--gold-hi),0 0 12px 3px rgba(196,147,58,.5);border-radius:8px';
 function _uthPrivCardHTML(anim){
   return _uthPrivateShown()?cardHTML(S.uthPrivate,'sm',_UTH_PRIV_GLOW,anim?0.05:0,!!anim):cardHTML('back','sm',_UTH_PRIV_GLOW,0,false);
@@ -187,8 +177,8 @@ function _uthDealTurn(){
   updateUthCommunityCards();
 }
 
-// Time Travel button: mirrors the dealer-peek button (same shape/position) but with a blue glow.
-// Offered once per day, only during the flop or turn decision (a street must be on the board to re-deal).
+// The Time Travel button. Can be used once a day, during the flop or turn. Looks like the peek
+// button but glows blue.
 function timeTravelBtnHTML(){
   if(!getMod('uth_time_travel')||S.timeTravelUsed) return '';
   if(S.uthPhase!=='flop'&&S.uthPhase!=='turn') return '';
@@ -222,9 +212,7 @@ function doTimeTravel(){
 function _uthAntePortion(){  return Math.ceil(S.uthAnte/2); }
 function _uthBlindPortion(){ return Math.floor(S.uthAnte/2); }
 
-// Compact one-line stake breakdown shown in the bet inlay box on the play/reveal screens:
-// "Ante 125 · Blind 125" (· Raise N once the player has raised). fmtK keeps it on one line at
-// any size. Patched in place via #uth-bet-inlay on each street change (updateUthCommunityCards).
+// The bets on one line, e.g. "Ante 125 · Blind 125 · Raise 250". Big numbers are shortened to fit.
 function uthBetSummary(){
   const part=(lbl,v)=>`${lbl} <b style="color:var(--gold)">${cfmtK(v)}</b>`;
   let s=`${part('Ante',_uthAntePortion())} · ${part('Blind',_uthBlindPortion())}`;
@@ -232,39 +220,26 @@ function uthBetSummary(){
   return s;
 }
 
-// ─── STREET-PHASE GRAPH ──────────────────────────────────────────────────
-// UTH's phase machine ('preflop' -> 'flop' -> 'turn' -> resolve/fold -> 'reveal').
-// This table is the one place that maps a phase to what's legal there and what "continue" does;
-// the handlers below stay thin (legality check + txLog + ask the graph). Shape:
-//   raiseMult:  the multiplier(s) offered as a fresh Raise at this phase (real UTH allows exactly
-//               one Raise per hand, so a later street just continues instead of offering a new one).
-//   checkable:  whether Check is a legal action at this phase (turn has no Check, only Raise/Fold).
-//   showsFold:  whether the Fold button is offered at this phase (real UTH: turn only, you must
-//               Raise or Check pre-turn, Raise or Fold on the turn). Distinct from _uthFoldable
-//               below, which is a broader defensive guard for uthFold's own early-return.
-//   advance():  what "this street's decision is resolved" does: deal the next street, or settle.
-//               Called by uthCheck, by uthPlaceRaise after staking, and by uthNextStreet (the
-//               continue button shown once uthRaised is already true from an earlier street).
-// _uthActionsHTML (below) reads raiseMult/checkable/showsFold straight off this table instead of
-// keeping its own per-phase button list, so the buttons shown can never disagree with the legality
-// the handlers (uthPlaceRaise/uthCheck/uthFold) already enforce off this same table.
+// ─── WHAT YOU CAN DO AT EACH STAGE ──────────────────────────────────────────
+// A hand goes preflop, flop, turn, then the cards are revealed. For each stage:
+//   raiseMult  the raises on offer. Only one raise is allowed per hand.
+//   checkable  whether the player can check
+//   showsFold  whether the Fold button is shown (turn only)
+//   advance()  what happens next: deal more cards, or finish the hand
+// The buttons, the click handlers and the server's score check all read this table.
 const UTH_STREET_GRAPH = {
   preflop: { raiseMult:[4,3], checkable:true,  showsFold:false, advance:_uthDealFlop },
   flop:    { raiseMult:[2],   checkable:true,  showsFold:false, advance:_uthDealTurn },
   turn:    { raiseMult:[1],   checkable:false, showsFold:true,  advance:uthResolve  },
 };
-// The legal raise multiplier(s) for a street, straight off UTH_STREET_GRAPH: the one source both the
-// live handler (uthPlaceRaise, above) and the replay Engine gate a raise's mult on, so a hand-crafted
-// transcript can't claim a mult the street's UI could never have offered (e.g. a 1x flop raise, when
-// flop only ever offers 2x). Returns [] for an unknown street rather than throwing: engine.js's replay
-// just needs a plain "is this mult in the legal set" check, not a crash on a forged street name.
+// The raises allowed at a stage. The server uses this to reject raises the game would never offer.
+// Returns an empty list for an unknown stage.
 function uthRaiseMultsFor(street){
   const node = UTH_STREET_GRAPH[street];
   return node ? node.raiseMult : [];
 }
-// Fold is legal from any street with an active decision (every key above); reveal/result/bet/dealing
-// are not. Fold doesn't appear in the graph itself since it doesn't "advance" a street, it ends the hand.
-// (Broader than showsFold above: this is uthFold's own defensive guard, not what the UI offers.)
+// Safety check for uthFold: folding only makes sense while a hand is being played. The Fold button
+// itself is controlled by showsFold.
 function _uthFoldable(phase){ return phase in UTH_STREET_GRAPH; }
 
 function uthPlaceRaise(mult){
@@ -285,16 +260,13 @@ function uthCheck(){
   tx('uth','check',{st:S.uthPhase});
   node.advance();
 }
-// The "continue" button shown once uthRaised is already true from an earlier street (real UTH allows
-// only one Raise per hand, so later streets have no fresh decision: just click through). Reads the
-// same graph node's advance() as uthCheck/uthPlaceRaise so all three paths agree on what's next.
+// The continue button, shown when the player has already raised and has nothing left to decide.
 function uthNextStreet(){
   const node=UTH_STREET_GRAPH[S.uthPhase];
   if(node) node.advance();
 }
 function uthFold(){
-  // Idempotency guard (see _resolveRoulette): a double-tap on Fold must not push the loss twice
-  // or advance the hand counter twice. uthFolded is reset per hand by resetUTHHand/uthDeal.
+  // Only fold once. A double tap would count the loss twice and skip a hand.
   if(S.uthFolded)return;
   if(!_uthFoldable(S.uthPhase))return; // not on an active street (e.g. already revealing/settled)
   tx('uth','fold',{st:S.uthPhase});
@@ -306,12 +278,13 @@ function uthFold(){
   runReveal({steps:[],finishAt:UTH_REVEAL_TOTAL_MS,signal:()=>S.uthPhase==='reveal',
     onFinish:()=>{_noAnim=true;S.uthPhase='result';navRender();updateChipDisplay();}});
 }
-// Settles the UTH hand: three independent payouts (play, ante, blind) each have their own rules.
-// Play: 1:1 if player wins. Ante: 1:1 only if dealer qualifies. Blind: paytable if Straight+.
-// The UTH settlement math: the three-way ante/blind/play settlement.
-// PURE: takes bestOf7 results (`pb`/`db`, each {cat, score}), the three stakes, and the resolved mods
-// in; returns the per-leg deltas plus net and result. No S, no DOM, no credit. The caller credits each
-// leg (the stake was debited at deal/raise) and records. mods: { wm, doublePlay, hardQualify, blindExtended, blindBoost }.
+// Works out the result of a Hold'em hand. PURE: changes nothing outside itself. There are three
+// separate bets:
+//   Play   pays 1:1 on a win
+//   Ante   pays 1:1 on a win, but only if the dealer qualifies
+//   Blind  pays from the table, for a straight or better
+// pb and db are the player's and dealer's best hands. Returns the change for each bet, the total
+// and the result.
 function resolveUTH(pb, db, ante, blind, play, mods){
   const dealerQualifies = db.cat >= (mods.hardQualify ? 2 : 1);
   const cmp = pb.score - db.score;
@@ -331,13 +304,9 @@ function resolveUTH(pb, db, ante, blind, play, mods){
   return { anteDelta, blindDelta, playDelta, delta, dealerQualifies, result: cmp>0?'win':cmp===0?'push':'lose' };
 }
 
-// The settlement ledger for a settled UTH hand: the one credit mapping shared by the live settle
-// (uthResolve) and the replay Engine. PURE: returns the ordered {op,n,reason} list (applied via
-// applyLedger). `res` is the resolveUTH outcome. Each leg's stake was debited at deal/raise, so a win
-// returns each stake plus its profit (the ante pushes its stake back when the dealer doesn't qualify),
-// a tie returns all three stakes as one credit, a loss keeps nothing. The order (play, ante, blind)
-// matters: each entry rounds independently. Entries are built via mkCredit (core.js), a validated
-// {op,n,reason} factory, so a typo'd reason throws in strict mode.
+// The payouts for a finished hand. PURE: returns a list for applyLedger. All bets were taken
+// already, so a win returns each bet plus its profit, a tie returns all three bets, and a loss
+// returns nothing. Keep the order (play, ante, blind): each one is rounded separately.
 function uthAward(res, ante, blind, play){
   if(res.result==='win') return [
     mkCredit(play+res.playDelta, 'uth-play'),
@@ -349,9 +318,7 @@ function uthAward(res, ante, blind, play){
   return [];
 }
 function uthResolve(){
-  // Idempotency guard (see _resolveRoulette): settle a hand exactly once. A double-tap on the
-  // resolving action or a stray call must not credit the three payouts and push a second history
-  // entry twice. Only ever runs from the 'turn' phase and flips to 'reveal' below, so bail otherwise.
+  // Only settle a hand once. A double tap could get here twice and pay the player twice.
   if(S.uthPhase!=='turn')return;
   const ante=_uthAntePortion(),blind=_uthBlindPortion(),play=S.uthRaise;
   const pb=bestOf7(_uthPlayerPool());
@@ -373,8 +340,7 @@ function uthResolve(){
     onFinish:()=>{_noAnim=true;S.uthPhase='result';navRender();updateChipDisplay();if(delta>0)setTimeout(sndBigWin,UTH_CARD_INTERVAL_MS);}});
 }
 
-// Surgically animates only the newly revealed community cards (uthPrevRevealComm → uthRevealComm).
-// Also updates the action UI and progress dots after the animation finishes.
+// Turns over the new community cards, then updates the buttons and hand markers.
 function updateUthCommunityCards() {
   const t = patchOrRender([DOM.uthCommunityHand, DOM.uthDealerHand], null, { noAnim: true });
   if (!t) return; // patchOrRender already fell back to a full render
@@ -448,8 +414,8 @@ function updateUthCommunityCards() {
     if (actionUi && S.uthPhase !== 'reveal' && S.uthPhase !== 'result') {
       actionUi.style.pointerEvents = '';
       actionUi.innerHTML = _uthActionsHTML(); // ONE source for the street buttons (also used by screenUTH)
-      // The dealer row isn't re-rendered on a street change, so the phase-gated Time Travel button
-      // must be injected here when the flop/turn lands (it returns '' when used or off, a safe no-op).
+      // Changing stage doesn't redraw the dealer's row, so the Time Travel button is added here.
+      // It's empty when it can't be used.
       const dRow = document.querySelector('.dealer-hand-row');
       if (dRow && !document.getElementById(DOM.ttBtnWrap)) dRow.insertAdjacentHTML('beforeend', timeTravelBtnHTML());
     }
@@ -477,19 +443,11 @@ function handDetail(cards, cat) {
 
 // ─── SCREEN RENDERING ────────────────────────────────────────────────────
 
-// Continue-button label shown once uthRaised is already true from an earlier street (real UTH:
-// one Raise per hand, so a later street has no fresh decision). Mirrors the phase-specific copy the
-// old per-phase branches hardcoded (flop → "See Turn & River", turn → "Showdown").
+// The continue button's text when the player has already raised.
 const _UTH_CONTINUE_LABEL = { flop:'See Turn &amp; River →', turn:'→ Showdown' };
 
-// The per-street action-button cluster: the inner HTML of #uth-actions-ui for the current phase.
-// The one source for these buttons: screenUTH seeds them on a full render, and updateUthCommunityCards
-// repaints the identical markup on a street change, so the two can't disagree (a stale copy would
-// otherwise let the flop "Raise 2x" label read S.uthAnte in one place and the correct
-// _uthAntePortion()*2 in the other, which would disagree on odd antes). The raise cost mirrors
-// uthPlaceRaise, the source of truth. The button set (which raises, Check vs Fold) is read off
-// UTH_STREET_GRAPH, the same table uthPlaceRaise/uthCheck/uthFold already gate on, instead of a
-// separate per-phase list, so render and handler legality can't drift apart.
+// The buttons for the current stage. Used for the first draw and for each update, so they can't end
+// up different. Raise costs must match uthPlaceRaise.
 function _uthActionsHTML(){
   const ph=S.uthPhase;
   const node=UTH_STREET_GRAPH[ph];
@@ -520,9 +478,8 @@ function screenUTH(){
     // stuck folding on the turn).
     const maxAnte=maxBet();
     const aios=getMod('all_in_or_skip');
-    // Pay table box with its caption hugging right below it (the .uth-pt-wrap group), inside a flex:1
-    // spacer that mirrors the BJ bet table: it eats the panel slack so the chip selector + Deal button
-    // land exactly where Blackjack puts them, and centres the box-group in whatever slack exists.
+    // The pay table and its caption, centred in the free space. It fills the same space as
+    // Blackjack's table so the chips and Deal button don't move between games.
     const center=`<div class="uth-bet-center">
             <div class="uth-pt-wrap">
               <div id="${DOM.uthPtable}" class="ptable">${uthPayTableHTML(_uthBlindPortion())}</div>
@@ -577,15 +534,13 @@ function screenUTH(){
     </div>
   </div>`;
 
-  // Bottom control cluster: the stake-breakdown inlay box stacked above the per-street action
-  // buttons (kept in #uth-actions-ui for the surgical street-change updates).
+  // The bet box, with the buttons for this stage below it.
   const uthControls=(actionsInner)=>gameControls(
     betInlaySum(uthBetSummary(),DOM.uthBetInlay),
     `<div id="${DOM.uthActionsUi}">${actionsInner}</div>`);
 
-  // preflop / flop / turn share ONE skeleton (dealer · community · your hand · controls); only the
-  // action buttons differ, and those live in _uthActionsHTML(), the same source the street-change
-  // repaint (updateUthCommunityCards) uses. Preflop animates the freshly dealt hole cards.
+  // Preflop, flop and turn share one layout, and only the buttons change. The player's cards slide
+  // in at preflop.
   if(ph==='preflop'||ph==='flop'||ph==='turn'){
     return `${hdr("Ultimate Texas Hold'em · Hand "+(S.uthHand+1)+' of 3')}
     <div class="panel">
@@ -641,8 +596,8 @@ function screenUTH(){
       ${gameDots(S.uthHistory,S.uthHand,S.uthPhase)}
       <div class="divider"></div>
       <div class="result-head">
-        <div class="result-hl" style="color:var(--lose)">You Folded</div>
-        <div class="result-sub" style="color:var(--lose)">${csign(hist.delta)} chips</div>
+        <div class="result-hl" style="color:var(--lose-felt)">You Folded</div>
+        <div class="result-sub" style="color:var(--lose-felt)">${csign(hist.delta)} chips</div>
       </div>
       <div class="uth-cards-col">
         <div>
@@ -656,7 +611,7 @@ function screenUTH(){
         <div>
           <div class="sec sec-sm">Your Hand (Folded)</div>
           <div class="hand" style="justify-content:center">${renderCards(S.uthHole,'md')}</div>
-          <div class="uth-hand-name" style="font-size:1.3rem;color:var(--shadow);margin-top:3px">${CAT_NAMES[playerBest.cat]}${foldPbDetail}</div>
+          <div class="uth-hand-name" style="font-size:1.3rem;color:var(--cream);margin-top:3px">${CAT_NAMES[playerBest.cat]}${foldPbDetail}</div>
         </div>
       </div>
       ${gameControls(betInlay('Total', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
@@ -678,14 +633,14 @@ function screenUTH(){
     ${gameDots(S.uthHistory,S.uthHand,S.uthPhase)}
     <div class="divider"></div>
     <div class="result-head">
-      <div class="result-hl" style="color:${col(hist.delta)}">${resLabel}</div>
-      <div class="result-sub" style="color:${col(hist.delta)}">${csign(hist.delta)} chips</div>
+      <div class="result-hl" style="color:${colFelt(hist.delta)}">${resLabel}</div>
+      <div class="result-sub" style="color:${colFelt(hist.delta)}">${csign(hist.delta)} chips</div>
     </div>
     <div class="uth-cards-col">
         <div style="text-align:center">
           <div class="sec sec-sm">Dealer${hist.dealerQualifies?' (Qualifies)':' (No Qualify)'}</div>
           <div class="hand" style="justify-content:center">${renderCards(S.uthDealer,'md',ANIM_NONE,0,0,hl)}</div>
-          <div class="uth-hand-name" style="font-size:1.3rem;color:${hist.result==='win'?'var(--gold-hi)':'var(--shadow)'};margin-top:3px">${CAT_NAMES[db2.cat]}${dbDetail}</div>
+          <div class="uth-hand-name" style="font-size:1.3rem;color:${hist.result==='win'?'var(--gold-hi)':'var(--cream)'};margin-top:3px">${CAT_NAMES[db2.cat]}${dbDetail}</div>
         </div>
         <div class="divider" style="width:100%;margin:10px 0"></div>
         <div style="text-align:center">
@@ -696,11 +651,11 @@ function screenUTH(){
         <div style="text-align:center">
           <div class="sec sec-sm">You</div>
           <div class="hand" style="justify-content:center">${renderCards(S.uthHole,'md',0,0.15,0.05,hl)}</div>
-          <div class="uth-hand-name" style="font-size:1.3rem;color:${hist.result==='win'?'var(--gold-hi)':'var(--shadow)'};margin-top:3px">${CAT_NAMES[pb.cat]}${pbDetail}</div>
+          <div class="uth-hand-name" style="font-size:1.3rem;color:${hist.result==='win'?'var(--gold-hi)':'var(--cream)'};margin-top:3px">${CAT_NAMES[pb.cat]}${pbDetail}</div>
         </div>
     </div>
     <div class="uth-bets-grid">
-      ${[['Ante',hist.anteDelta],['Blind',hist.blindDelta],...(hist.play>0?[['Raise ('+hist.playMult+'×)',hist.playDelta]]:[])].map(([lbl,d])=>`<span class="pname">${lbl}</span><span class="ppay" style="color:${col(d)}">${csign(d)}</span>`).join('')}
+      ${[['Ante',hist.anteDelta],['Blind',hist.blindDelta],...(hist.play>0?[['Raise ('+hist.playMult+'×)',hist.playDelta]]:[])].map(([lbl,d])=>`<span class="pname">${lbl}</span><span class="ppay" style="color:${colFelt(d)}">${csign(d)}</span>`).join('')}
     </div>
     ${gameControls(betInlay('Total', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
   </div>`;

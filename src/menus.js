@@ -1,8 +1,5 @@
 // ─── MENUS ──────────────────────────────────────────────────────────────────
-// The XP menu bar: File / Help / Developer dropdowns and their submenus, the
-// archive (backlog) day picker, preferences (+ unlock pickers), and the Send
-// Feedback dialog. Floating-window plumbing (_openWindow etc.) lives in
-// windows.js; the editable Help/About copy lives in gametext.js.
+// The File, Help and Developer menus, the archive day picker, preferences and the feedback form.
 
 // ─── MENUS ────────────────────────────────────────────────────
 
@@ -10,10 +7,8 @@ function closeDropdowns() {
   document.querySelectorAll('.dropdown, .dd-submenu').forEach(d => d.remove());
 }
 
-// The trigger element whose first-level submenu (.dd-sub1) is currently open. Lets _openSub1 tell a
-// re-click of the SAME trigger (toggle closed) apart from a click on a DIFFERENT submenu trigger
-// (switch to it in one click) instead of just closing whatever's open. A stale value is harmless:
-// _openSub1 only reads it while a .dd-sub1 is actually in the DOM.
+// The menu row whose submenu is open. Clicking the same row again closes it, and clicking another
+// row switches to that one.
 let _sub1Trigger = null;
 
 // Mobile: inlines submenus directly below the trigger item instead of floating them.
@@ -57,9 +52,7 @@ function _positionSubmenu(sub, trigger) {
     sub.style.top = Math.max(4, window.innerHeight - sr.height - 4) + 'px';
 }
 
-// Opens a first-level floating submenu (or inline on mobile). Re-clicking the SAME trigger toggles it
-// closed; clicking a DIFFERENT submenu trigger switches to it in one click (keyed by trigger, like
-// _openSub2's dataset.key), rather than just closing whatever was open.
+// Opens a submenu. Clicking the same row again closes it.
 function _openSub1(html, trigger) {
   if (_isMobile()) { _showInlineSub(trigger, html, 1); return; }
   if (document.querySelector('.dd-sub1') && _sub1Trigger === trigger) {
@@ -88,48 +81,20 @@ function _openSub2(key, html, trigger) {
   _positionSubmenu(sub, trigger);
 }
 
-// ─── Declarative menu builder ────────────────────────────────────────────
-// Each submenu function below builds a DESCRIPTOR (data: what rows exist and what they do) and hands
-// it to `_renderDDItems` (turns the descriptor into HTML, the one place that knows the `.dd-item`
-// markup) plus `_openSub1`/`_openSub2` to open it. This keeps the row markup and click wiring in one
-// place instead of every submenu hand-building its own HTML.
-//
-// Descriptor = an array of row objects. Every row is one of:
-//   { label, action }                    plain item: click runs `action` (a JS expression string,
-//                                         same as today's onclick bodies) then closes all dropdowns.
-//   { label, action, keepOpen:true }      like above but runs bare (no closeDropdowns() appended): 
-//                                         for rows whose action already manages the dropdown itself
-//                                         (navigates away, or is itself a dev toggle that re-renders).
-//   { label, action, stopProp:true }      like above but appends `event.stopPropagation()` instead: 
-//                                         for rows that intentionally leave the dropdown open in place
-//                                         (e.g. a label that re-renders itself on click).
-//   { label, opens }                     a ► row: click opens a nested submenu. `opens` is the literal
-//                                         call string that opens it: e.g.
-//                                         `showModTypeSubmenu('bj', this, 'devApplyMod')`: i.e. the
-//                                         SAME "call the next submenu function with `this`" pattern
-//                                         every submenu already used; the builder only adds the
-//                                         trailing `►` glyph + `event.stopPropagation()`. Kept as a
-//                                         call string rather than a function reference because these
-//                                         run from an inline `onclick="…"` attribute string, not an
-//                                         event listener: a real closure can't cross that boundary.
-//   { label, checked, toggle, id? }       a checkbox row (prefs/dev toggles): `toggle` is the JS
-//                                         expression the row's onclick AND the checkbox's onclick both
-//                                         run (matches today's dual-onclick pattern so clicking the
-//                                         label or the box behaves identically).
-//   { label, active, action }             a highlighted list row (archive/future day): `active` adds
-//                                         `dd-active`; clicking it behaves the same as a plain item.
-//   { label, disabled:true, hint? }       inert row (locked option / disabled action), optional trailing hint.
-//   { label, picked, pick }               a radio-style single-select row (cardback/deck/felt/theme
-//                                         pickers): `pick` is the click action; the checkbox itself is
-//                                         `pointer-events:none` display-only (unlike a `toggle` row's
-//                                         checkbox, which is independently clickable) since picking is
-//                                         "select this one," not "flip this one."
-//   { sep:true }                          a `.dd-sep` divider.
-//   { html }                              escape hatch for markup that isn't an item row at all (the
-//                                         Game Setup button grid): emitted verbatim.
-// Any row (except `sep`/`html`) may also carry `attrs` (extra raw HTML attributes, e.g.
-// `data-picker="deck"` so setPick can re-find a trigger after a re-render) and `style` (inline CSS,
-// e.g. the red "Reset All" row): both passed through verbatim onto the `.dd-item` div.
+// ─── MENU BUILDER ───────────────────────────────────────────────────────────
+// Each menu is a list of rows, and this turns them into HTML. A row is one of:
+//   { label, action }              runs `action`, then closes the menu
+//   { label, action, keepOpen }    runs `action` and leaves the menu to it
+//   { label, action, stopProp }    runs `action` and keeps the menu open
+//   { label, opens }               opens a submenu
+//   { label, checked, toggle }     a checkbox
+//   { label, picked, pick }        one choice out of several
+//   { label, active, action }      a highlighted row
+//   { label, disabled, hint }      a greyed-out row
+//   { sep }                        a dividing line
+//   { html }                       any other HTML
+// `action`, `opens`, `toggle` and `pick` are JavaScript text, because they go inside an onclick=""
+// attribute. Any row can also have `attrs` (extra HTML attributes) and `style` (CSS).
 function _ddRow(row) {
   if (row.sep) return '<div class="dd-sep"></div>';
   if (row.html !== undefined) return row.html;
@@ -164,14 +129,11 @@ function _ddRow(row) {
     `${row.action};closeDropdowns()`;
   return `<div class="${cls}"${attrs} onclick="${click}"${style}>${row.label}</div>`;
 }
-// Renders a descriptor (array of rows, see _ddRow) into the `.dd-item` HTML block a submenu function
-// hands to _openSub1/_openSub2. One render path so every submenu's markup/behavior stays identical no
-// matter which function built the descriptor.
+// Turns a list of rows (see _ddRow) into HTML.
 function _renderDDItems(rows) { return rows.map(_ddRow).join(''); }
 
-// ─── Dev menu submenus (hybrid layout) ───────────────────────────────────
-// Jump targets, game setup, and chip grants each live behind a ► trigger to keep
-// the top-level Developer menu short. Mirror the showModSubmenu/showFutureSubmenu pattern.
+// ─── DEV MENU ───────────────────────────────────────────────────────────────
+// Jump, Game Setup and Chips each open a submenu, to keep the main dev menu short.
 const _DD_CB = 'width:14px;height:14px;cursor:pointer;accent-color:var(--gold);flex-shrink:0';
 
 function showJumpSubmenu(trigger){
@@ -193,9 +155,7 @@ function showGameSetupSubmenu(trigger){
     { slot:1, current:GAME1, opts:GAME1_OPTIONS.filter(o=>o.value!==GAME2), label:'Game 1' },
     { slot:2, current:GAME2, opts:GAME2_OPTIONS.filter(o=>o.value!==GAME1), label:'Game 2' },
   ];
-  // The game-picker rows are a button grid, not `.dd-item`s: kept as a raw `html` row (the
-  // descriptor's escape hatch) since forcing them into the item/checkbox/opens shapes would just
-  // reintroduce the special-casing this builder exists to remove.
+  // The game picker is a grid of buttons, so it's written as plain HTML.
   const cfg = slots.map(({slot,current,opts,label}) =>
     `<div class="dd-game-lbl">${label}</div><div class="dd-game-row">${opts.map(({value,label:l}) =>
       `<button class="dd-game-btn${current===value?' active':''}" onclick="devSetGame(${slot},'${value}')">${l}</button>`
@@ -204,8 +164,7 @@ function showGameSetupSubmenu(trigger){
   const rows = [
     { html: cfg },
     { sep: true },
-    // Dev mode is always sandboxed onto the practice deck (see DEV_OVERRIDE init in core.js), so there
-    // is no live-seed toggle to expose here any more — a dev session can never deal the real day's hands.
+    // Dev mode always uses the practice deck, so there's no switch for it here.
     { label: 'All Unlocks', toggle: 'devToggleUnlocks()', checked: getPref('golden_back_unlocked'), id: 'dev-unlocks-cb' },
   ];
   _openSub1(_renderDDItems(rows), trigger);
@@ -251,11 +210,8 @@ function showModifierPopup(key) {
   _openInfoModal(`${icon('sparkle')} ${m.title}`, content, 'modifier');
 }
 
-// The gold modifier banner is a button: clicking it opens the help popup for TODAY'S live modifier.
-// Read through getMod so it works for inline date-override mods AND the player's committed Player's
-// Choice pick: neither of which has a PRESET_MODIFIERS key, so showModifierPopup(key) can't serve
-// them. No devNote here (that's dev-only; this is the player-facing window). Shares the 'modifier'
-// window key with the Help-menu popup, so only one is ever open.
+// Clicking the gold banner explains today's modifier. It uses getMod so that it also works for
+// one-off date modifiers and Player's Choice picks.
 function showActiveModInfo() {
   closeDropdowns();
   const title = getMod('title');
@@ -288,7 +244,7 @@ function toggleMenu(which, trigger) {
       { label: 'Game Setup', opens: 'showGameSetupSubmenu(this)' },
       { label: 'Give Chips', opens: 'showChipsSubmenu(this)' },
       { sep: true },
-      // ids kept on these two ► triggers in case a future dev flow wants to open one programmatically by id.
+      // These two rows have ids so they can be opened from code later.
       { label: 'Preview Future Day', opens: 'showFutureSubmenu(this)', attrs: 'id="dd-future-trigger"' },
       { label: 'Force Modifier', opens: 'showModSubmenu(this)', attrs: 'id="dd-mod-trigger"' },
       { sep: true },
@@ -406,10 +362,7 @@ function applyPrefs(){
   document.body.classList.toggle('theme-green',  theme==='green' && !!p.green_theme_unlocked);
 }
 
-// _prefItem is its own function (rather than inlined into showPrefsSubmenu's row list) because it's
-// the one row shape simple enough to want a direct call (key/id/label, no picker/hint variants). It's
-// a thin wrapper over the same `_ddRow` a descriptor uses, so its markup and behavior match any other
-// toggle row.
+// A checkbox row for a yes/no preference.
 function _prefItem(key,id,label){
   return _ddRow({ label, toggle: `togglePref('${key}')`, checked: !!getPref(key), id });
 }
@@ -478,12 +431,8 @@ function togglePref(k){
 
 // ── Feedback dialog ───────────────────────────────────────
 function showFeedbackDialog() {
-  // Re-uses the modal builder (windows.js): a non-blocking float on desktop, a blocking modal on
-  // mobile. `bare: true` because this dialog owns its own content div (padding:14px, not the
-  // standard .info-content 18px). The title-bar × still calls the shared closeWindow(this); Cancel
-  // uses the dedicated closeFeedbackDialog() (same effect, kept for that button's own name). The
-  // char counter updates inline (no addEventListener) so re-opening an existing window never stacks
-  // duplicate listeners. The ids stay stable since only one feedback window can exist.
+  // `bare` because this window has its own padding. The character counter is updated from the HTML
+  // itself, so reopening the window doesn't add a second listener.
   openModal({
     key: 'feedback', title: 'Send Feedback', icon: '✉', bare: true, boxStyle: 'max-width:420px',
     content: `
@@ -505,11 +454,8 @@ function closeFeedbackDialog() {
   document.getElementById('win-feedback')?.remove();
 }
 
-// Builds the Discord-bound feedback payload: the player's note plus a compact context block so a
-// report can be triaged without a back-and-forth: version (which release), where they are in the
-// run (screen + phase), the active daily modifier (the usual suspect for a bug), game progress, and
-// device/viewport/browser (for layout reports). Every field is best-effort: a missing piece of game
-// state must never stop the feedback from sending, so the whole block is wrapped defensively.
+// Adds details to a feedback message to help track down bugs: version, screen, today's modifier,
+// progress and device. Anything that can't be read is left out, so the message always sends.
 function _feedbackBody(msg) {
   let meta = '';
   try {

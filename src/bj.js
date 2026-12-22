@@ -15,17 +15,13 @@ const BJ_PEEK_MS      = 700;   // beat after the deal before the dealer flips a 
 // Mutex flag: prevents double-actions while cards are mid-animation.
 let _bjResolving=false;
 
-// Resolve choreography, kept in one place. _bjDefer: hold the action-button lock for `ms`, then
-// release it and run `next` (the dealer reveal, or the next split hand). _bjAfterCard: the same,
-// preceded by locking + a no-animation re-render: so a card the player can't act on (a hit to 21,
-// a double's single card) stays on screen for a beat before play advances.
+// _bjDefer: keep the buttons locked for `ms`, then run `next`. _bjAfterCard: the same, but shows
+// the new card first. Used when a card ends the player's turn, so they get a moment to see it.
 function _bjDefer(next, ms){ setTimeout(()=>{ _bjResolving=false; next(); }, ms); }
 function _bjAfterCard(next){ _bjResolving=true; _noAnim=true; render(); _bjDefer(next, BJ_ADVANCE_MS); }
 
-// The single sequential draw accessor for Blackjack. Normally draws from the shared seeded shoe at
-// S.bjIdx; under Double Vision (bj_two_hands) the whole hand instead comes from a fresh per-hand deck
-// (S.bjDeck2) so the day's other hands stay on the untouched shoe. With bjDeck2===null this is
-// byte-identical to DEAL.bjShoe[S.bjIdx++], so non-mod days are unaffected.
+// Takes the next blackjack card. Normally from the day's shared shoe, but on Double Vision days
+// from a fresh deck for this hand.
 function _bjDraw(){ return S.bjDeck2 ? S.bjDeck2[S.bjDeck2Idx++] : DEAL.bjShoe[S.bjIdx++]; }
 
 // Called once on boot: if the page was refreshed while cards were mid-animation,
@@ -35,9 +31,8 @@ function _bjResumeAfterRefresh(){
   if(S.screen!=='bj'||S.bjPhase!=='play')return;
 
   if(S.bjDealerReveal){
-    // Interrupted mid-dealer-reveal; the cards already shown are still in S.bjDealer, so draw
-    // whatever hits remain (same cursor-advance as a fresh reveal) and stagger their reveal from a
-    // short BJ_RESUME_MS beat, same cadence as bjRevealDealer.
+    // The page was refreshed while the dealer's cards were being shown. Draw whatever is left and
+    // carry on showing them.
     const hitAts=_bjDrawDealerHits();
     const steps=hitAts.map((at,k)=>({at:BJ_RESUME_MS+k*BJ_HIT_MS,do:()=>{
       S.bjDealerAnimFrom=at;
@@ -57,12 +52,9 @@ function _bjResumeAfterRefresh(){
       onFinish:()=>{S.bjCelebrating=false;bjResolve();}});
     return;
   }
-  // The player finished acting (stood, doubled, hit to 21, or busted) but the timer that starts the
-  // dealer's turn was lost to the refresh. A bust/21 is evident from the cards; a stand or a double
-  // that landed under 21 is not, so bjStand/bjDouble persist S.bjActed to mark it. A refresh during
-  // the dealer-blackjack peek (player hasn't acted, but the dealer is sitting on a natural 21) must
-  // also resume the reveal. _bjResolving locks the (still-rendered) action buttons out during the
-  // short re-reveal delay so the hand can't be re-played (e.g. hitting an already-doubled hand).
+  // The page was refreshed after the player finished but before the dealer played. Carry on with
+  // the dealer's turn. A bust or 21 is obvious from the cards, but a stand or double isn't, so
+  // those set S.bjActed. The buttons stay locked so the hand can't be played again.
   if(!S.bjSplit&&(S.bjActed||hVal(S.bjPlayer)>=21||isBJ(S.bjDealer))){
     _bjResolving=true;
     _bjDefer(bjRevealDealer, BJ_RESUME_MS);
@@ -95,7 +87,7 @@ function resetBJHand(reason){
   S.bjDeck2=null; S.bjDeck2Idx=0; S.bjCandidates=null; // Double Vision
   _bjResolving=false;
 }
-GAMES.bj.reset = resetBJHand; GAMES.bj.screen = screenBJ; GAMES.bj.resume = _bjResumeAfterRefresh; GAMES.bj.nextHand = () => _nextHand(resetBJHand); GAMES.bj.rulesFor = bjRulesFor; // register this game's fns into the Game registry (defined in this file; core.js loads first)
+GAMES.bj.reset = resetBJHand; GAMES.bj.screen = screenBJ; GAMES.bj.resume = _bjResumeAfterRefresh; GAMES.bj.nextHand = () => _nextHand(resetBJHand); GAMES.bj.rulesFor = bjRulesFor; // connect this game to the shared code (see GAMES in core.js)
 
 // Skip the current BJ hand (all_in_or_skip modifier). Records delta 0 and advances.
 function bjSkip(){ tx('bj','skip'); _skipHand('bj',{bet:0,result:'skip',delta:0,player:[],dealer:[]}); }
@@ -107,9 +99,8 @@ function bjDeal(){
   debit(S.bjBet,'bj-deal');
   tx('bj','deal',{bet:S.bjBet});
   S.bjAnimFrom=0;S.bjDealerAnimFrom=0;
-  // Double Vision: deal the whole hand from a fresh per-hand deck (the shared shoe is left untouched,
-  // so the day's other BJ hands are unchanged) and offer two candidate hands; the player keeps one.
-  // A natural blackjack among the candidates is kept automatically and plays out (no pick phase).
+  // Double Vision: deal two hands from a fresh deck and let the player keep one. A blackjack is
+  // kept automatically. The shared shoe isn't touched, so other hands don't change.
   if(bjRules().twoHands){
     S.bjDeck2=shuffle(buildDeck(),mkRng(getRngSeed()+(S.bjHand+1)*97));S.bjDeck2Idx=0;
     const A=[_bjDraw(),_bjDraw()],B=[_bjDraw(),_bjDraw()];
@@ -126,10 +117,8 @@ function bjDeal(){
     }
     return;
   }
-  // Each hand draws from its own fixed segment of the shoe, so a split/hit in one hand never shifts
-  // another hand's cards (BJ hands are independent). Reset the cursor to this hand's segment, then run
-  // the First Ace swap bounded to that segment (shared with the replay engine so they can't diverge).
-  // Pre-cutover seeds return null → keep the old continuous cursor + unbounded swap (see bjSegStart's gate).
+  // Start at this hand's own spot in the shoe, so earlier hands can't change it. On old days (null)
+  // keep dealing where the last hand left off.
   const _seg=bjSegStart(DEAL.bjShoe.length,S.bjHand,getRngSeed());
   if(_seg!==null)S.bjIdx=_seg;
   bjFirstAceSwap(DEAL.bjShoe,S.bjIdx,getMod,bjSegStart(DEAL.bjShoe.length,S.bjHand+1,getRngSeed()));
@@ -142,10 +131,8 @@ function bjDeal(){
 // The post-deal resolution shared by the normal deal and Double Vision's pick. Runs inside the deal's
 // sndShuffle (normal / auto-kept natural) or synchronously right after a pick (the shuffle already played).
 function _bjAfterDeal(){
-  // Casino peek: the dealer checks for a natural blackjack before the player acts. A dealer
-  // blackjack ends the hand immediately: the player never gets to hit/double/split into a sure
-  // loss: settling as a push if the player also has a blackjack, otherwise a loss of the original
-  // bet. (A dealer BJ always shows an Ace or a 10 up, so this is exactly the real-table peek.)
+  // The dealer checks for blackjack first, like at a real table. If they have it the hand ends
+  // here: a push if the player has one too, otherwise the player loses their bet.
   if(isBJ(S.bjDealer)){
     S.bjPhase='play';
     _bjResolving=true; // lock the action buttons through the brief peek before the hole card flips
@@ -169,8 +156,7 @@ function _bjAfterDeal(){
   sndCard(100);sndCard(500);sndCard(900);
 }
 
-// Double Vision: commit one of the two candidate hands (the player's only new decision) and play it
-// out through the shared post-deal path. Wired to the candidate Buttons in the 'pick' render.
+// Double Vision: keep one of the two hands and play it like a normal one.
 function bjPickHand(idx){
   if(S.bjPhase!=='pick'||!S.bjCandidates||(idx!==0&&idx!==1))return;
   tx('bj','pick',{s:idx});
@@ -182,9 +168,8 @@ function bjPickHand(idx){
   _bjAfterDeal();
 }
 
-// Soft Landing (bj_safe_hit): a hand's first hit (it still holds just its 2 dealt cards) can't bust.
-// If the next shoe card would push it over 21, swap in the nearest LATER card that keeps the total
-// ≤21: a pure in-place shoe reorder (no extra draw), so the engine replays it identically (engine.js).
+// Soft Landing: the first hit of a hand can't bust. If the next card would, swap it with the
+// nearest later card that wouldn't. The server's score check does the same swap.
 function _bjSafeHitSwap(hand){
   const idx=S.bjIdx;
   if(hVal(hand.concat(DEAL.bjShoe[idx]))<=21)return;            // the natural draw is already safe
@@ -212,11 +197,9 @@ function bjHit(){
   // At 21+ the player can't act; auto-advance after a short delay so the card is visible.
   if(pv>=21){_bjAfterCard(isSplit?bjAdvanceSplit:bjRevealDealer);}
   else{
-    // Surgically append the card + update the total; patchOrRender falls back to a full render (which
-    // rebuilds from S and saves) if the target is missing, so the pushed card is never lost.
-    // Not wrapped in mutate(): the S writes (hand.push, animFrom) already happened above the patch,
-    // and this saveState deliberately fires AFTER the DOM patch (not before): wrapping would pull the
-    // save earlier than it runs today, so it stays a bare call to preserve that ordering.
+    // Add the card and update the total. If the elements are missing, redraw everything from S so
+    // the card still shows. The save has to come after the screen update, so this doesn't use
+    // mutate().
     patchOrRender([isSplit?DOM.bjActiveHand:DOM.bjPlayerHand, isSplit?DOM.bjActiveVal:DOM.bjPlayerVal], (handEl, valEl) => {
       handEl.insertAdjacentHTML('beforeend', cardHTML(hand[hand.length-1], 'lg', '', 0.1, true));
       valEl.textContent = hValDisplay(hand);
@@ -231,19 +214,16 @@ function bjStand(){
   if(!bjCanAct().stand)return; // ONE eligibility check, same one the Stand button's disabled attr reads
   tx('bj','stand',{s:S.bjSplit?S.bjSplitActive:0});
   _bjResolving=true;
-  // Persist that the player finished acting, so a refresh during the brief reveal delay resumes the
-  // dealer's turn instead of stranding the hand in 'play' with the action buttons live again
-  // (a stand leaves the cards unchanged, so without this flag the saved state is indistinguishable
-  // from "still deciding"). See _bjResumeAfterRefresh.
+  // Remember that the player is done, so a refresh now carries on with the dealer's turn. After a
+  // stand the cards look the same as before it, so nothing else would show it.
   mutate(() => { S.bjActed=true; }); // persists immediately
   _bjDefer(S.bjSplit?bjAdvanceSplit:bjRevealDealer, BJ_RESUME_MS);
 }
 
 // Double the bet and receive exactly one more card.
 function bjDouble(){
-  // ONE eligibility check (covers the resolving lock + the chips>=bet coverage requirement below),
-  // same one the Double button's disabled attr reads: bjCanAct().double already folds in
-  // hand.length===2 (initial hand only) via splitCanAct, so no separate chips<bet guard is needed here.
+  // Same check the Double button uses. It already covers having enough chips and holding only two
+  // cards.
   if(!bjCanAct().double)return;
   if(S.bjSplit){
     const i=S.bjSplitActive;
@@ -255,7 +235,7 @@ function bjDouble(){
     updateChipDisplay();
     S.bjSplitHands[i].push(_bjDraw());
     sndCard(100);
-    S.bjActed=true; // hand is done after the one card; a refresh in the deal-out delay resumes (render() persists it)
+    S.bjActed=true; // a double ends the hand, so a refresh now goes to the dealer's turn
     _bjAfterCard(bjAdvanceSplit);
   }else{
     tx('bj','double',{s:0});
@@ -265,15 +245,14 @@ function bjDouble(){
     S.bjDoubled=true;
     updateChipDisplay();
     S.bjPlayer.push(_bjDraw());
-    S.bjActed=true; // hand is done after the one card; a refresh in the deal-out delay resumes (render() persists it)
+    S.bjActed=true; // a double ends the hand, so a refresh now goes to the dealer's turn
     _bjAfterCard(bjRevealDealer);
   }
 }
 
 // Splits a pair into two separate hands. Supports re-splitting.
 function bjSplit(){
-  // ONE eligibility check (resolving lock + pair/wild-split + hands<4 + chips>=bet), same one the
-  // Split button's disabled attr reads via bjCanAct().split.
+  // Same check the Split button uses.
   if(!bjCanAct().split)return;
   if(S.bjSplit){
     const ai=S.bjSplitActive,bet=S.bjSplitBets[ai];
@@ -304,9 +283,8 @@ function bjSplit(){
   bjCheckSplitHand();
 }
 
-// After a split hand gets its second card, check if it's already at 21/BJ before the player acts.
-// splitIsActionable (the shared machine) is the same >=21 gate bjSplitStep's settleToActionable uses;
-// the BJ-vs-plain-21 distinction below is celebration-timing only, not a decision divergence.
+// After a split hand gets its second card, move on right away if it's already at 21. A blackjack
+// gets a slightly longer pause than a plain 21.
 function bjCheckSplitHand(){
   const hand=S.bjSplitHands[S.bjSplitActive];
   if(!splitIsActionable(hand)){
@@ -322,8 +300,8 @@ function bjCheckSplitHand(){
 // Moves play to the next split hand, or to the dealer if all hands are done.
 function bjAdvanceSplit(){
   S.bjActed=false; // this sub-hand's action is consumed; the next sub-hand (if any) is freshly playable
-  // splitAdvance (the shared machine) picks the next undone sub-hand; live still owns dealing that
-  // hand's 2nd card + the animation/sound pacing around it.
+  // splitAdvance picks the next hand. This part deals its second card and handles the pauses and
+  // sounds.
   const{done,active,allDone}=splitAdvance(S.bjSplitDone,S.bjSplitActive);
   S.bjSplitDone=done;
   if(!allDone){
@@ -339,9 +317,8 @@ function bjAdvanceSplit(){
   else bjRevealDealer();
 }
 
-// Draws the dealer's remaining hits up front (pure cursor advance, same total draws/order as the old
-// recursive loop: just no longer interleaved with the reveal timing) so runReveal's step list can be
-// built once. Returns the indices (in S.bjDealer, post-draw) each hit lands at, in draw order.
+// Draws all of the dealer's cards at once. They are shown one at a time later. Returns where each
+// new card sits in S.bjDealer.
 function _bjDrawDealerHits(){
   const standAt=getMod('bj_dealer_stand')||17;
   const hitAts=[];
@@ -359,9 +336,8 @@ function bjRevealDealer(){
   S.bjAnimFrom=ANIM_NONE;S.bjSplitAnimFrom=S.bjSplitAnimFrom.map(()=>ANIM_NONE);
   _noAnim=true;render();
   sndCard(100);
-  // The dealer's full hit sequence is data-dependent (stand-at-17+) but deterministic from the shoe,
-  // so it's safe to draw all of it now and just stagger the REVEAL of each card: byte-identical shoe
-  // consumption to the old draw-per-step loop, since nothing reads the shoe cursor between hits.
+  // Nothing else draws from the shoe while the dealer plays, so it's safe to take every card now
+  // and only animate them one by one.
   const hitAts=_bjDrawDealerHits();
   const steps=hitAts.map((at,k)=>({at:(k+1)*BJ_HIT_MS,do:()=>{
     S.bjDealerAnimFrom=at; // only animate this card
@@ -373,13 +349,12 @@ function bjRevealDealer(){
     onFinish:()=>{S.bjDealerReveal=false;bjResolve(true);}});
 }
 
-// ─── BLACKJACK RESOLVERS (pure) ───────────────────────────────────────────────
-// The payout × modifier decision for one settled hand: kept separate from bjResolve so the win/loss
-// math is testable in isolation and replayable by the engine. PURE: hand values + bet + resolved
-// multipliers in, {result, delta} out: no S, no DOM, no credit. The caller draws the dealer, applies
-// chips (derivable from result), and records. `delta` is signed net profit; the stake was debited at
-// deal, so the caller credits bet+delta on a win, bet on a push, nothing on a loss/bust.
-//   wm = winMult()  ·  bjMult = bj_payout (blackjack pay, default 1.5)  ·  ddm = doubled-profit mult
+// ─── BLACKJACK RESULTS ──────────────────────────────────────────────────────
+// Works out who won a hand and by how much. PURE: changes nothing outside itself. The bet was
+// already taken at the deal, so `delta` is the profit or loss and the caller pays out.
+//   wm      win multiplier
+//   bjMult  what a blackjack pays (normally 1.5)
+//   ddm     extra multiplier for a won double
 function resolveBJHand({pv, pBJ, dv, dBJ, bet, wm, bjMult, ddm}){
   if(pBJ&&dBJ)     return {result:'push',      delta:0};
   if(pBJ)          return {result:'blackjack', delta:Math.floor(bet*bjMult*wm)};
@@ -397,18 +372,12 @@ function resolveBJSplitHand({pv, dv, bet, wm, ddm, spm}){
   return {result:'lose', delta:-bet};
 }
 
-// ─── SPLIT-HAND STATE MACHINE (pure transitions) ──────────────────────────────
-// The ONE place the split-hand decisions live: who can act, what a split/resplit does to the
-// parallel hand/bet/doubled/done arrays, and which sub-hand plays next. Both the live handlers
-// below (bjSplit/bjAdvanceSplit) and the replay Engine's bjSplitStep (engine.js, driven by a
-// transcript instead of clicks) call these, so the two can't decide differently. PURE: arrays +
-// a draw() accessor in, new arrays out; no S, no DOM, no timers. The live handlers still own
-// S.bjSplit*/bjAnimFrom/txLog/render/animation pacing; this only owns the state-shape transitions,
-// so live storage (the 6 parallel S arrays) stays compatible with old saves (mid-split resume still loads).
+// ─── SPLIT HANDS ────────────────────────────────────────────────────────────
+// The rules for splitting: who can act, what a split does, and which hand is next. The game and the
+// server's score check both use these. PURE: they take the hands and return new ones.
 //
-// splitCanAct: the split/double-down legality for the active sub-hand (mirrors bjSplitStep's
-// per-iteration `ctx`, and bjCanAct() below, the live convergence point for BOTH split and
-// non-split hands). `wildSplit`: bj_wild_split lets ANY pair resplit, not just a matching rank.
+// splitCanAct: whether the current hand can split again or double. On wildSplit days any two cards
+// can be split, not only pairs.
 function splitCanAct(hands, bets, active, chips, wildSplit){
   const hand=hands[active];
   const isPair=hand.length===2&&(hand[0].r===hand[1].r||!!wildSplit);
@@ -418,14 +387,8 @@ function splitCanAct(hands, bets, active, chips, wildSplit){
   };
 }
 
-// bjCanAct(): the ONE eligibility resolver for "can the player act right now, and on
-// what" for the live active hand (split or not). Both the render (screenBJ/bjActionBtns: which buttons
-// exist/are disabled) and the action handlers (bjHit/bjStand/bjDouble/bjSplit early-return guards) call
-// this instead of keeping separate inline chains and separate _bjResolving checks, so the two can't
-// silently disagree. A non-split hand is just a length-1 "hands" array through the same splitCanAct
-// logic (hands=[S.bjPlayer], active=0): splitCanAct already generalizes to it exactly, so
-// there's no second parallel legality formula to keep in sync. Reads S directly (this is the live-only
-// convergence point, not a pure function shared with the engine like splitCanAct itself).
+// What the player can do right now, for split and normal hands alike. The buttons and the click
+// handlers both use this, so a button is only enabled when clicking it would work.
 function bjCanAct(){
   const locked=S.bjPhase!=='play'||S.bjDealerReveal||_bjResolving;
   const isSplit=S.bjSplit;
@@ -444,8 +407,8 @@ function bjCanAct(){
     locked,
   };
 }
-// splitInit: the very first split: stakes hand 0 a 2nd card (drawn), hand 1 waits for its 2nd card
-// until it becomes active. Mirrors bjSplit()'s non-split branch and bjSplitStep's setup.
+// splitInit: the first split. The first hand gets a second card now, and the other waits for its
+// turn.
 function splitInit(pair, bet, draw){
   return {
     hands: [[pair[0], draw()], [pair[1]]],
@@ -454,9 +417,8 @@ function splitInit(pair, bet, draw){
     done: [false, false],
   };
 }
-// splitResplit: resplitting the active sub-hand into two (its 2nd card draws now; the new second
-// sub-hand waits, same as the initial split). Mirrors bjSplit()'s split branch and bjSplitStep's
-// 'split' action. Returns new arrays (caller assigns via splice or replaces wholesale).
+// Splits the current hand in two. This one gets its second card now, and the new one gets its card
+// when its turn comes. Returns new arrays.
 function splitResplit(hands, bets, doubled, done, active, draw){
   const [c0,c1]=hands[active];
   const newHands=hands.slice(); newHands.splice(active,1,[c0,draw()],[c1]);
@@ -465,26 +427,20 @@ function splitResplit(hands, bets, doubled, done, active, draw){
   const newDone=done.slice(); newDone.splice(active,1,false,false);
   return {hands:newHands, bets:newBets, doubled:newDoubled, done:newDone};
 }
-// splitAdvance: marks the active sub-hand done and picks the next undone one. Mirrors
-// bjAdvanceSplit / bjSplitStep's advance(). Returns {done, active, allDone}; when allDone the caller
-// moves on to the dealer (no next hand to deal a 2nd card to).
+// splitAdvance: marks this hand done and finds the next one. Returns {done, active, allDone}. When
+// allDone is true, it's the dealer's turn.
 function splitAdvance(done, active){
   const newDone=done.slice(); newDone[active]=true;
   const next=newDone.indexOf(false);
   return {done:newDone, active: next===-1?active:next, allDone: next===-1};
 }
-// splitIsActionable: true once the active sub-hand has its 2nd card and is still under 21 (needs a
-// player decision). False means it auto-resolves (21/BJ or a bust already showing on 1 card can't
-// happen pre-2nd-card): the caller deals the missing 2nd card first, THEN re-checks. Mirrors
-// bjCheckSplitHand's `hVal(hand)>=21` gate and bjSplitStep's settleToActionable loop condition.
+// True if a split hand still needs a decision, meaning it's under 21. Deal its second card before
+// asking.
 function splitIsActionable(hand){ return hVal(hand)<21; }
 
-// Settles all bets and records history. dealerDrawn=true means the dealer already animated; false means we skip straight to resolve (e.g. player blackjack).
-// Settlement Ledger for a settled Blackjack hand: the ONE credit mapping shared by the live settle
-// (bjResolve) and the replay Engine. PURE: returns the list of {op,n,reason} entries (applied via
-// applyLedger), no acct, no S. The stake was debited at deal, so a win/blackjack returns stake +
-// profit, a push the stake, a loss/bust nothing. Entries are built via mkCredit/mkDebit (core.js): 
-// which validate {op,n,reason}, so a typo'd reason throws in strict mode instead of entering the ledger silently.
+// The payout for a finished hand. PURE: returns a list of payouts for applyLedger. The bet was
+// taken at the deal, so a win returns the bet plus profit, a push returns the bet, and a loss
+// returns nothing.
 function bjAward(result, bet, delta){
   if(result==='blackjack') return [mkCredit(bet+delta, 'bj-blackjack')];
   if(result==='win')       return [mkCredit(bet+delta, 'bj-win')];
@@ -497,10 +453,8 @@ function bjAwardSplit(result, bet, delta){
   if(result==='push') return [mkCredit(bet,       'bj-split-push')];
   return [];
 }
-// The day's Blackjack rule bundle: a PURE function of the mod accessor (getMod live, the engine's
-// _engMod in replay), mirroring roulette's spinModsFor. ONE place the BJ payout/rule scalars are
-// derived, so live and replay can't compute them differently. Card-forcing swaps
-// (first_ace, safe_hit) keep reading the accessor directly in their helpers, by design.
+// Today's blackjack rules. `mod` looks up a modifier value. PURE. First Ace and Soft Landing aren't
+// here because they change the cards, not the payouts.
 function bjRulesFor(mod){
   return {
     payout:      mod('bj_payout') || 1.5,        // blackjack payout ratio
@@ -513,10 +467,8 @@ function bjRulesFor(mod){
 function bjRules(){ return bjRulesFor(getMod); } // live snapshot: the only getMod read for BJ rules
 
 function bjResolve(dealerDrawn=false){
-  // Idempotency guard (see _resolveRoulette): settle a hand exactly once. bjResolve is fired
-  // from timers (deal celebration, dealer-reveal step) and the refresh-resume path, so a stray
-  // or duplicate timer must not credit the payout and push a second history entry twice. It only
-  // ever runs from the 'play' phase and flips to 'result' at the end, so bail if we're past that.
+  // Only settle a hand once. Several timers and the refresh code can all end up here, and a second
+  // run would pay the player twice.
   if(S.bjPhase!=='play')return;
   const R=bjRules(); // the day's BJ rule bundle (same shape the engine builds from _engMod)
   if(!dealerDrawn){S.bjDealerAnimFrom=1;}
@@ -557,9 +509,8 @@ function _handValDiv(val, style='', cls='') {
   return `<div class="hand-val ${val>21?'bust':cls}"${style?` style="${style}"`:''}>${val}${val>21?' BUST':cls==='bj'?' BJ!':''}</div>`;
 }
 function bjDealerHTML(){
-  // During the staggered reveal the total counts up in lock-step with the cards: score only the cards
-  // dealt so far (through S.bjDealerAnimFrom, the one animating in on this step) instead of jumping to
-  // the full total while later hit cards are still sliding in. clamp guards a stale/ANIM_NONE animFrom.
+  // While the dealer's cards are being shown, count only the ones on screen so the total goes up
+  // with each card.
   const shown = S.bjDealerReveal
     ? S.bjDealer.slice(0, Math.min(S.bjDealerAnimFrom, S.bjDealer.length - 1) + 1)
     : S.bjDealer;
@@ -579,17 +530,13 @@ function bjDealerHTML(){
       ${valHTML}`;
 }
 
-// Renders the Hit/Stand/Double/Split row from bjCanAct(): the SAME eligibility resolver bjHit/
-// bjStand/bjDouble/bjSplit's own early-return guards consult, so a button is enabled here iff its
-// handler would actually act on a click. `done21` is read only for the Split glow's
-// cosmetic timing (see below), not for legality: that's entirely inside bjCanAct() now.
+// Draws Hit, Stand, Double and Split. bjCanAct() decides which are enabled.
 function bjActionBtns(){
   const{hit,stand,double,split}=bjCanAct();
   const wildSplit=getMod('bj_wild_split');
   const done21=hVal(S.bjSplit?S.bjSplitHands[S.bjSplitActive]:S.bjPlayer)===21;
-  // The glow is a "you get a free upgrade" nudge, not a legality signal · it intentionally uses a
-  // narrower "not mid-reveal" condition than the full `locked` (which also covers the brief
-  // _bjResolving window), matching the pre-convergence behavior.
+  // The glow points out a good split. It can stay on briefly while the buttons are locked, which is
+  // fine because it's only decoration.
   const splitLit=wildSplit&&split&&!done21&&!S.bjDealerReveal;
   return`<div id="${DOM.bjActBtns}" class="act-btns">
     <button class="act-btn" onclick="bjHit()" ${hit?'':'disabled'}>Hit</button>
@@ -599,10 +546,8 @@ function bjActionBtns(){
   </div>`;
 }
 
-// Re-syncs the action buttons' disabled attrs to bjCanAct() after a surgical (non-render) card
-// change: a hit ends Double/Split eligibility mid-hand, but the button row stays in the DOM, so
-// without this the buttons keep their deal-time enabled look while their handlers no-op.
-// Button order must match bjActionBtns(): Hit, Stand, Double, Split.
+// Updates which buttons are enabled after a card is added without a full redraw. The order must
+// match bjActionBtns(): Hit, Stand, Double, Split.
 function _bjSyncActBtns(){
   const row=document.getElementById(DOM.bjActBtns);
   if(!row)return;
@@ -701,10 +646,8 @@ function screenBJ(){
     </div>`;
   }
   if(ph==='pick'){
-    // Double Vision: the dealer upcard is visible; the two candidate hands are shown side by side in the
-    // middle (where the play hand sits), and the keep action is two solid-gold buttons in the action-
-    // button zone: Hand 1 on the left (the Hit/Stand half), Hand 2 on the right (the Double/Split half).
-    // The bottom cluster mirrors the play screen exactly, so the bet inlay lands in the same spot.
+    // Double Vision: the two hands are shown side by side, with a button for each below. The bottom
+    // of the screen matches a normal hand, so the bet box doesn't move.
     const [A,B]=S.bjCandidates||[[],[]];
     const cand=(hand)=>`<div style="text-align:center">
       <div class="hand bj-pick-cards" style="justify-content:center">${renderCards(hand,'sm',0,0.4,0.1)}</div>
@@ -746,7 +689,7 @@ function screenBJ(){
           ${S.bjSplitHands.map((hand,i)=>{if(i===ai)return'';const hv=hVal(hand);const isDone=S.bjSplitDone[i];return`<div style="text-align:center;opacity:${isDone?0.55:0.8}">
             <div class="sec bj-split-lbl">Hand ${i+1} (${cfmt(S.bjSplitBets[i])})</div>
             <div class="hand hand-fan" style="justify-content:center">${renderCards(hand,'sm')}</div>
-            <div class="bj-split-val" style="color:${hv>21?'var(--lose)':'var(--shadow)'}">${hv}${hv>21?' BUST':''}</div>
+            <div class="bj-split-val" style="color:${hv>21?'var(--lose-felt)':'var(--cream)'}">${hv}${hv>21?' BUST':''}</div>
           </div>`;}).join('')}
         </div>`:''}
         <div class="bj-split-active" style="text-align:center;">
@@ -776,7 +719,7 @@ function screenBJ(){
     ${(S.bjCelebrating||isBJ(S.bjPlayer))
       ?`<div style="${S.bjDealerReveal?'':'animation:fadein .4s .6s ease both'}">
           <div class="bj-celebrate-txt">Blackjack!</div>
-          ${isBJ(S.bjPlayer)?`<div style="font-size:.72rem;color:var(--shadow);text-transform:uppercase;letter-spacing:.22em;margin-top:6px">Pays 3 · 2</div>`:''}
+          ${isBJ(S.bjPlayer)?`<div style="font-size:.72rem;color:var(--cream);text-transform:uppercase;letter-spacing:.22em;margin-top:6px">Pays 3 · 2</div>`:''}
         </div>`
       :`<div id="${DOM.bjPlayerVal}" class="hand-val ${bust?'bust':done21?'bj':''}">${bust?pvStr+' BUST':done21?'21!':pvStr}</div>`}
   </div>
@@ -807,8 +750,8 @@ function screenBJ(){
       <div class="divider"></div>
       <div class="bj-sr-hands" style="display:flex;flex-wrap:${S.bjSplitHands.length===4?'wrap':'nowrap'};justify-content:space-evenly;gap:8px;margin-bottom:14px">
         ${S.bjSplitHands.map((hand,i)=>{const r=S.bjSplitResults[i];const hv=hVal(hand);return`<div style="text-align:center;${S.bjSplitHands.length===4?'flex:0 0 calc(50% - 8px);min-width:0':'flex:1'}">
-          <div class="sec" style="font-size:.85rem">Hand ${i+1}: <span style="color:${col(r.delta)}">${RES_LBL2[r.result]||r.result}</span></div>
-          <div style="font-size:1rem;color:${col(r.delta)};margin-bottom:4px">${csign(r.delta)}</div>
+          <div class="sec" style="font-size:.85rem">Hand ${i+1}: <span style="color:${colFelt(r.delta)}">${RES_LBL2[r.result]||r.result}</span></div>
+          <div style="font-size:1rem;color:${colFelt(r.delta)};margin-bottom:4px">${csign(r.delta)}</div>
           <div class="hand hand-fan" style="justify-content:center">${renderCards(hand,'sm')}</div>
           ${_handValDiv(hv,'font-size:1.4rem')}
         </div>`;}).join('')}

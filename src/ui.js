@@ -1,12 +1,10 @@
-// Shared UI rendering helpers: number/chip formatting, card and control markup,
-// surgical DOM patching (so mid-hand updates never call render()), and sharing.
-// See .claude/ARCHITECTURE.md for the render() rules this file has to respect.
+// Shared drawing helpers: numbers, cards, buttons, bet controls and sharing, plus ways to update
+// part of the screen without redrawing it. See .claude/ARCHITECTURE.md.
 
 // ─── UI HELPERS ───────────────────────────────────────────
 const fmt=n=>n.toLocaleString();
-// Compact number for tight readouts (bet box, blind pay-table payouts): full below 1,000; above it,
-// k (thousands) / m (millions) with up to 2 decimals, trailing zeros trimmed. 1500->1.5k, 12500->12.5k,
-// 100000->100k, 1000000->1m, 1250000->1.25m. Keeps the sign for negatives.
+// Shortens big numbers: 1500 is 1.5k, 100000 is 100k, 1250000 is 1.25m. Below 1,000 is shown in
+// full.
 function fmtK(n){
   const a=Math.abs(n);
   if(a<1000) return fmt(n);
@@ -19,28 +17,19 @@ function fmtK(n){
 }
 const sign=n=>n>=0?'+'+fmt(n):fmt(n);
 const col=n=>n>0?'#1fa845':n<0?'#e03535':'#000';
+// The same for text straight on the green table, where the colours above are too dark to read.
+const colFelt=n=>n>0?'var(--win-felt)':n<0?'var(--lose-felt)':'var(--cream)';
 
-// ─── CHIP DISPLAY (chip_div modifier) ─────────────────────────────────
-// Some days the player runs a tiny stack shown at 1/Nth its internal value (a "10 chip"
-// stack that scores x100, say). The internal chip balance, every payout, the submitted
-// score, the leaderboard, tier badges and the integrity replay all stay full scale:
-// only these player-facing readouts divide. So the "x100" is purely the gap between what
-// you see while playing and the score that's recorded; nothing downstream changes.
-//
-// chipDisp() is the one place that owns every chip-display rule: which screens scale
-// (CHIP_SCALE_SCREENS, the in-run ones; the final Daily Results screen and any cross-day
-// total are deliberately excluded so they reveal the true full-scale score), how the
-// chip_div modifier scales (divide, round to 2dp to kill floating-point fuzz), and signed vs
-// K-formatted output. cfmt/cfmtK/csign are the public functions other files call;
-// chipScale/chipDispDiv are exported too because roulette.js's chip-relabel and
-// screens.js's intro/results captions need the raw divisor for non-formatting decisions,
-// not just formatted text. With no chip_div mod (or off an in-run screen), the divisor is
-// 1 and every c* helper behaves exactly like fmt/fmtK/sign.
+// ─── CHIP DISPLAY (chip_div modifier) ───────────────────────────────────────
+// Some days show chips at a fraction of their real value, e.g. 1000 chips shown as 10. Only what's
+// on screen changes. Balances, payouts and scores always use the real numbers. The results screen
+// and lifetime totals show real numbers too.
+// cfmt, cfmtK and csign are the scaled versions of fmt, fmtK and sign. On a normal day they are
+// identical.
 const CHIP_SCALE_SCREENS = new Set(['intro','bj','uth','poker','roulette','ladder','borrow']);
 function chipScale(){ return getMod('chip_div') || 1; }
 function chipDispDiv(){ return CHIP_SCALE_SCREENS.has(S.screen) ? chipScale() : 1; }
-// The one display formatter for a chip amount: scale by chipDispDiv (2dp round), then
-// format. `short` uses the compact k/m form; `sign` prepends '+' for non-negatives.
+// Formats a chip amount for display. `short` uses k and m, and `sign` adds a + to positive numbers.
 function chipDisp(n, { short=false, sign=false } = {}){
   const d=chipDispDiv();
   const v = d===1 ? n : Math.round(n/d*100)/100;
@@ -58,9 +47,8 @@ function cardHTML(c,sz='md',ex='',dl=0,anim=true){
   if(c==='back')return`<div class="card ${sz} back" style="${ex}"></div>`;
   const cl=(RED_S.has(c.s)?'red':'blk')+' '+(SUIT_CLS[c.s]||'suit-s');
   const ds=anim&&dl?`animation-delay:${dl}s`:'';
-  // U+FE0E forces text presentation so iOS renders the suit as a flat glyph that honors
-  // the card's red/black color, instead of a multicolor emoji. Display-only: the stored
-  // c.s stays a bare symbol for game logic (RED_S, evalBet, card matching).
+  // The invisible character U+FE0E stops iPhones from showing suits as colour emoji. It's only
+  // added when drawing. The card's own value doesn't include it.
   const s=c.s+'︎';
   return`<div class="card ${sz} ${cl}${anim?' deal-anim':''}" style="${ds}${ex?';'+ex:''}">
     <div class="ctl"><span class="ct-r" data-r="${c.r}">${c.r}</span><span class="ct-s">${s}</span></div>
@@ -69,10 +57,10 @@ function cardHTML(c,sz='md',ex='',dl=0,anim=true){
   </div>`;
 }
 
-// Renders an array of cards with staggered deal-in animation.
-// animFrom=ANIM_NONE (default) suppresses all animation; 0 animates all cards.
-// delay formula for animated cards: (i - animFrom) * interval + base
-// ex: per-card extra style, either a shared string or a function(card, idx) => string.
+// Draws cards, optionally sliding in one after another.
+//   animFrom  the first card to animate. ANIM_NONE means none, 0 means all.
+//   interval, base  seconds between cards, and before the first
+//   ex        extra CSS for each card: text, or a function (card, index)
 function renderCards(cards, sz, animFrom=ANIM_NONE, interval=0, base=0, ex='') {
   return cards.map((c, i) => {
     const n = i >= animFrom;
@@ -89,9 +77,8 @@ function chipSel(maxC,curBet,denoms,extraBtn='',betAmtHTML){
   // 10-chip's look. data-v / addChip stay in internal units, so all the bet-cap math is unchanged.
   const ds = div>1 ? [div] : (denoms||[10,25,50,100,250,500,1000]);
   const btns=ds.map(d=>`<button class="chbtn ${div>1?'ch-10':'ch-'+d}" data-v="${d}" onclick="addChip(${d})" ${curBet+d>maxC?'disabled':''}><span>${div>1?d/div:d}</span></button>`).join('');
-  // Same markup as the play/result betInlay readout (label span + value span), with NO inline font
-  // styling, so the CSS .bet-amt span:first/last-child rules render the bet-phase box IDENTICALLY to the
-  // play screen. #bv stays on the value span for live patching (patchBetUI / roulette rAddBet).
+  // Uses the same HTML as betInlay so the bet box looks identical on every screen. #bv is the
+  // number that gets updated as the bet changes.
   const amt=betAmtHTML!=null?betAmtHTML
     :`<span>Bet</span><span id="${DOM.betVal}">${cfmt(curBet)}</span>`;
   // Clear sits to the LEFT of the bet box; All In stays on the right. extraBtn (roulette's Place Bet)
@@ -170,34 +157,27 @@ function modBannerHTML(slim=false){
   </div>`;
 }
 
-// ─── CHIP & BETTING ───────────────────────────────────────────
-// Returns the state key for the active screen's bet (e.g. 'bjBet', 'uthAnte') from the Game registry.
+// ─── CHIPS & BETTING ────────────────────────────────────────────────────────
+// The name of the S field that holds the current game's bet, e.g. 'bjBet'.
 function curBetRef(){return GAMES[S.screen]?.betKey??'pkBet';}
-// The mods bag every bet.js entry point needs for the live screen: the Ladder's free-entry lock
-// (asked through its policy, ladderMode(), rather than re-reading the raw modifier, so this file
-// and ladder.js can't drift on the question) plus the min-chips floor (high_stakes etc.), so
-// betGuard's canBet/label answer accounts for it without each call site re-reading getMod itself.
+// The modifier values that affect the bet limit: the Ladder's free entry and the day's minimum bet.
 function _liveBetMods(){
   return { ladderFree: ladderMode().detourToday && ladderMode().stake, minChips: getMod('min_chips') || 0 };
 }
 // Adapter over the pure bet-guard (bet.js): resolve the live chips + active modifiers, hand them to
 // betGuard, return just the cap. The per-game cap rules (UTH 2/3, Ladder 25% / free-entry) live there.
 function maxBet(){ return betGuard(S.screen, S.chips, _liveBetMods()).max; }
-// Same guard asked about a screen the player is heading TO rather than the one being rendered:
-// can this stack place any legal bet there at all? A game's own cap can sit below the day's
-// min_chips floor (UTH stakes at most 2/3 of the stack), which would strand the player on a bet
-// screen with every button dead, so flow.js checks this before routing into a slot.
+// Can the player place any bet at all in this game? flow.js asks before entering it.
 function canBetOn(screen){ return betGuard(screen, S.chips, _liveBetMods()).canBet; }
 
-// ─── SURGICAL PATCH HELPERS ───────────────────────────────────
-// The single place that decides "patch in place, else rebuild from S", so the never-render()-
-// mid-hand rule lives in one place instead of being hand-written at every call site. `target` is an
-// element-id string, an element, or an array of either; all must resolve. With a `fn`, runs
-// fn(...els) when they resolve (returns true) or render()s and returns false. Without a `fn` (guard
-// form, for long patch bodies), returns the resolved elements array, or null after rendering. So
-// the caller does `const t = patchOrRender(ids, null, opts); if(!t) return; const [a,b] = t;`.
-// opts.noAnim suppresses the fallback render's card animation (a mid-hand fallback must not replay
-// deal animations).
+// ─── UPDATING PART OF THE SCREEN ────────────────────────────────────────────
+// Never redraw the whole screen during a hand. These helpers update only what changed, and fall
+// back to a full redraw if something is missing.
+//
+// patchOrRender: `target` is an id, an element, or a list of them. With `fn`, runs it on the
+// elements and returns true. Without `fn`, returns the elements for the caller to use. If any are
+// missing it redraws everything and returns false (or null without `fn`). opts.noAnim stops that
+// redraw from replaying the deal animation.
 function patchOrRender(target, fn, opts){
   const els = (Array.isArray(target) ? target : [target]).map(x => typeof x === 'string' ? document.getElementById(x) : x);
   if(els.every(Boolean)) return fn ? (fn(...els), true) : els;
@@ -205,9 +185,8 @@ function patchOrRender(target, fn, opts){
   render();
   return fn ? false : null;
 }
-// Multi-element surgical update for a fixed set of zones: each value is a fn returning that zone's
-// innerHTML. Patches them all and returns true when EVERY zone is on screen; if any is missing, falls
-// back to one full render() (which rebuilds every zone from S) and returns false.
+// Replaces the HTML of several elements at once. `map` is {id: function returning HTML}. If any are
+// missing, redraws everything and returns false.
 function patchZones(map, opts){
   const ids = Object.keys(map);
   if(!ids.every(id => document.getElementById(id))){
@@ -218,30 +197,17 @@ function patchZones(map, opts){
   for(const id of ids) document.getElementById(id).innerHTML = map[id]();
   return true;
 }
-// Lightweight guard: run fn(el) only if #id is on screen, else no-op (returns whether it ran).
-// The companion to patchOrRender/patchZones: those replace innerHTML and fall back to a full
-// render(); reach for patchEl when you're mutating one element's style/textContent/children in
-// place and a missing element should simply be skipped, rather than hand-rolling the
-// get-by-id-then-guard check at every call site.
+// Runs fn on one element if it's on screen, and does nothing if it isn't.
 function patchEl(id, fn){
   const el = document.getElementById(id);
   if(el){ fn(el); return true; }
   return false;
 }
-// Dev/test-only warning gate: mirrors core.js's _ledgerStrict (same DEV_OVERRIDE/__GAMBDLE_TEST__
-// check, reimplemented rather than shared since that one lives in the engine-bundled half of core.js
-// and this is DOM-only). Kept local to ui.js so patchGroup's warning never fires for real players.
+// patchGroup's missing-element warning only shows in dev mode and tests.
 const _patchGroupStrict = () => !!DEV_OVERRIDE || !!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__);
-// Patches several named elements as one logical update: for sites like rAddBet that touch several
-// elements at once (a mix of textContent/class/innerHTML tweaks, not just "replace this zone's HTML"
-// like patchZones). `refs` maps a caller-chosen name to a target (element-id string, an Element, or
-// a possibly-null querySelector result), same target vocabulary as patchOrRender.
-// EITHER every name resolves and fn(byName) runs with the whole group live, OR nothing runs and the
-// existing patchOrRender fallback (a full render(), which rebuilds every zone from S) repairs the
-// screen instead of leaving a partial update on screen. Returns whether fn ran.
-// In dev/test (_patchGroupStrict), a missing name is named in a console.warn so the gap is visible
-// during development instead of only showing up as "screen looks stale". Never logs for real players.
-// opts.noAnim suppresses the fallback render's card animation, same as patchOrRender/patchZones.
+// Updates several elements together. `refs` is {name: id or element}, and fn gets the elements by
+// those names. If any are missing, nothing is changed and the whole screen is redrawn, so it never
+// ends up half updated. Dev mode logs which one was missing.
 function patchGroup(refs, fn, opts){
   const names = Object.keys(refs);
   const els = {};
@@ -264,13 +230,12 @@ function patchBetUI() {
   const bet = S[k];
   const guard = betGuard(S.screen, S.chips, _liveBetMods());
   const max = guard.max;
-  // isBetValid asks a different question than guard.canBet: canBet is "does the cap even allow a
-  // bet" (used for the All In button, which stakes the cap itself); isBetValid is "does THIS placed
-  // bet clear the min-chips floor" (used for the Deal button).
+  // canBet asks whether any bet is possible, for the All In button. isBetValid asks whether the
+  // current bet is big enough, for the Deal button.
   const isBetValid = bet >= (getMod('min_chips') || 0);
   const bv=document.getElementById(DOM.betVal);
-  // Re-render only if no chip-bet UI is on screen at all. UTH replaces #bv with its Ante+Blind
-  // summary (updated below via #uth-summary), so a missing #bv alone is fine: patch it directly.
+  // Redraw everything only if there are no bet controls on screen. Hold'em shows #uth-summary where
+  // other games have #bv, so a missing #bv alone is fine.
   if(!bv && !document.querySelector('.chbtn')){ render(); return; }
   if(bv) bv.textContent = cfmt(bet);
   document.querySelectorAll('.chbtn').forEach(b => {
@@ -286,9 +251,8 @@ function patchBetUI() {
   }
   const ai=document.getElementById(DOM.allInBtn);
   if(ai)ai.disabled=!guard.canBet;
-  // Game-specific bet-UI patching (roulette selection box · UTH stake summary + pay table) lives with
-  // each game and is dispatched through the Game registry; patchBetUI owns only the shared chip UI.
-  GAMES[S.screen]?.patchBet(bet);   // every game entry has a patchBet (no-op without bet-UI extras); entry guard covers shell screens
+  // Each game updates its own extras. This function only handles the shared chip controls.
+  GAMES[S.screen]?.patchBet(bet);   // does nothing on screens that aren't games
 }
 
 // Returns true only when the current screen is in its initial bet phase.
@@ -298,10 +262,8 @@ function _inBetPhase(){
   const g=GAMES[S.screen];
   return !!g && S[g.phaseKey]==='bet';
 }
-// Wraps the pure bet-intake core (bet.js): checks the bet-phase guard, resolves the active bet key,
-// runs the pure function for `action`, writes the result back to S, plays a sound (except the silent
-// clear), and patches the UI. All the chip controls (addChip/clearBet/allIn) share this one path.
-// action: 'add' (ctx.delta) | 'clear' | 'allin'.
+// Handles every chip button: works out the new bet, saves it, plays the sound and updates the
+// screen. action is 'add' (with ctx.delta), 'clear' or 'allin'.
 function applyBetAction(action, ctx){
   if(!_inBetPhase())return;
   const k=curBetRef();
@@ -318,13 +280,10 @@ function allIn(){applyBetAction('allin');}
 // ─── SHARED SNIPPET HELPERS ───────────────────────────────────
 const nextBtn = (action, text) => `<button class="btn-gold" style="margin-top:12px" onclick="${action}">${text}</button>`;
 
-// ─── BET INLAY BOX + GAME CONTROLS ────────────────────────────
-// The bet inlay box is the .bet-amt readout reused outside the bet phase, on the play, reveal, and
-// result screens, so the player's stake (and, after a hand, their new total) always shows in the same
-// box in the same place. It's height-locked to --btn-h by the unified-button rule, so it lines up with
-// the buttons placed beneath it. betInlay = the plain "LABEL value" readout (Blackjack stake, post-hand
-// total); betInlaySum = a single centered summary line (UTH's Ante · Blind · Raise breakdown), with an
-// optional id so it can be patched in place mid-hand.
+// ─── BET BOX + GAME CONTROLS ────────────────────────────────────────────────
+// The box above the buttons that shows the bet during a hand and the new total afterwards. It stays
+// in the same place on every screen. betInlay shows a label and a value. betInlaySum shows one line
+// of text, like Hold'em's "Ante · Blind · Raise".
 const betInlay = (label, value) => `<div class="bet-amt bet-inlay"><span>${label}</span><span>${value}</span></div>`;
 const betInlaySum = (html, id='') => `<div class="bet-amt bet-inlay bet-inlay-center"${id?` id="${id}"`:''}>${html}</div>`;
 // The bottom control cluster: the bet inlay box stacked above the main game button(s), width-capped and
@@ -335,11 +294,9 @@ const aiosRow = (allInOnClick, skipOnClick) => `<div style="display:flex;gap:10p
     <button class="ch-clear" style="flex:1;padding:17px" onclick="${skipOnClick}">Skip Hand</button>
   </div>`;
 
-// ─── SHARING & UTILS ──────────────────────────────────────────
-// The share-text template (buildShareText) lives in src/gametext.js with the
-// rest of the editable text.
-// Re-renders the on-screen share box (the leaderboard fetch calls this once the
-// percentile is known so the displayed text matches what doShare() will copy).
+// ─── SHARING & UTILS ────────────────────────────────────────────────────────
+// Redraws the share text once the ranking is known, so it matches what gets copied. The text itself
+// is in gametext.js.
 function _refreshShareBox(){
   const box = document.querySelector('.share-box');
   if (box) box.textContent = buildShareText();
@@ -363,5 +320,4 @@ function _fallbackCopy(text){
   document.body.removeChild(ta);
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
-// Help-window content (INFO_SECTIONS) and the suit-span renderer it uses now live in
-// src/gametext.js, alongside the tutorial tips and About copy, so all editable text is in one file.
+// The Help window text is in gametext.js.

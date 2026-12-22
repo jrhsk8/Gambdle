@@ -1,19 +1,14 @@
-// One-off init at page load: restores the saved day state, applies prefs, renders the
-// current screen, wires window drag, and resumes any animation a mid-hand refresh cut off.
-// Just first-paint and recovery orchestration, no game logic.
-//
+// Runs once when the page loads: restore the save, draw the screen, and pick up any animation that
+// a refresh cut off.
 // ─── BOOT ───────────────────────────────────────────────────────────────────
 
-// Resumes any in-flight animation after a mid-hand refresh. The Game registry's `resume`
-// slot (registered per-game: bj.js, uth.js, poker.js, roulette.js, ladder.js) guards phase
-// internally, so this is one registry lookup with no per-game branches. Even Blackjack
-// (instant, no stagger) has a no-op resume, so every game takes the same path.
+// Picks up a mid-hand animation after a refresh. Each game decides for itself whether there is
+// anything to do.
 function _resumeAfterRefresh() {
-  GAMES[S.screen]?.resume();   // every game entry has a resume (no-op where instant); optional call guards against S.screen being a shell screen with no entry
+  GAMES[S.screen]?.resume();   // does nothing on screens that aren't games
 }
 
-// First-time player UX: shows the welcome popup only on the very first visit (localStorage gate).
-// Gated by POPUP_ENABLED so it can be toggled off globally without code changes.
+// Shows the welcome popup on the very first visit. Turned on or off with POPUP_ENABLED.
 function _maybeShowWelcomePopup() {
   if (!POPUP_ENABLED) return;
   if (_ls.getItem('gambdle_popup_welcome_seen')) return;
@@ -28,9 +23,9 @@ render();
 initWindowDrag();
 _resumeAfterRefresh();
 _maybeShowWelcomePopup();
-// Device/environment profile beacon (Devices dev page). Gated out of unit tests to avoid
-// live network writes at boot; the rest of its skip logic (dev/test/backlog/dedup) lives
-// in _submitClient, which every caller shares.
+// Send device info, except in tests, which must not touch the real server.
 if (!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__)) _submitClient();
 // Refills a wiped local streak history from this device's submitted scores (flow.js). Same test gate.
 if (!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__)) restoreHistory();
+// Moves an old tab on to the new day or a newer version (flow.js). Same test gate.
+if (!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__)) watchForUpdates();

@@ -26,6 +26,14 @@ if (!bundleCheck.fresh) {
   process.exit(1);
 }
 
+// version.txt tells old tabs that a newer version is out (reloadIfOutdated in flow.js).
+const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', '..', f), 'utf8');
+const codeVersion = read('src/core.js').match(/GAME_VERSION = '([^']+)'/)[1];
+if (read('version.txt').trim() !== codeVersion) {
+  console.error(`❌ VERSION: version.txt must say ${codeVersion}, the same as GAME_VERSION in src/core.js`);
+  process.exit(1);
+}
+
 const BASE = 'file:///' + __dirname.replace(/\\/g, '/') + '/';
 
 // Opens a page, optionally at a specific viewport, waits for tests to finish,
@@ -121,7 +129,8 @@ function summaryCounts(summary) {
     { width: 3840, height: 2160 },  // true 4K-at-100%: second zoom step (1.5×)
   ];
 
-  const [main, mobile, ...desktops] = await Promise.all([
+  const [rollover, main, mobile, ...desktops] = await Promise.all([
+    require('./day-rollover').run(browser),
     runPage(browser, 'test.html',        null),
     runPage(browser, 'layout-test.html', { width: 375, height: 812 }),
     ...DESKTOP_SIZES.map(s => runPage(browser, 'layout-test.html', s)),
@@ -138,6 +147,10 @@ function summaryCounts(summary) {
   console.log(totalFail
     ? `❌ SOME TESTS FAILED — ${totalPass} passed, ${totalFail} failed  (${unitC.pass} unit + ${layoutC.pass} layout)`
     : `✅ ALL ${totalPass} TESTS PASSED  (${unitC.pass} unit + ${layoutC.pass} layout)\n`);
+
+  const rolloverFails = rollover.filter(x => x.fails.length);
+  console.log(rolloverFails.length ? `❌ DAY ROLLOVER: ${rolloverFails.length}/${rollover.length} failed` : `DAY ROLLOVER: ✅ all ${rollover.length} checks passed`);
+  for (const x of rolloverFails) for (const f of x.fails) console.log(`  FAIL ${x.name}: ${f}`);
 
   // Per-page detail: failing pages always print in full; passing pages print a
   // one-line summary unless --verbose.
@@ -158,7 +171,7 @@ function summaryCounts(summary) {
   }
   if (!VERBOSE) console.log('\n(--verbose for per-section detail and layout slack)');
 
-  const failed = anyFail(main.sections) || anyFail(mobile.sections)
+  const failed = rolloverFails.length > 0 || anyFail(main.sections) || anyFail(mobile.sections)
     || desktops.some(d => anyFail(d.sections));
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e.message); process.exit(1); });

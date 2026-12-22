@@ -1,7 +1,6 @@
 // ─── GAME FLOW ──────────────────────────────────────────────────────────────
-// The engine every screen plugs into: render() (full #app re-render + screen
-// dispatch), the status bar, navigation (goTo/advanceTo, bust → borrow routing),
-// the shared next-hand / result-panel helpers, and start/borrow tracking.
+// Draws screens, moves between them, and sends the small analytics and save requests that go with
+// that.
 
 // ─── APP SHELL ───────────────────────────────────────────────────────────
 
@@ -28,10 +27,31 @@ function statusBar(){
 
 // ─── RENDER ──────────────────────────────────────────────────────────────
 
+// Shrinks the modifier banner's text until the description fits on one line. The banner has to stay
+// one line tall so the rest of the screen fits. On desktop the title shrinks first.
+function _fitModBanner(){
+  const r = document.querySelector('.panel .mod-banner-r');
+  const t = document.querySelector('.panel .mod-banner-title');
+  if (!r || !t) return;
+  r.style.fontSize = t.style.fontSize = ''; // start from full size each time
+  r.style.whiteSpace = 'nowrap';
+  const shrink = (el, step, min) => {
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (r.scrollWidth > r.clientWidth && px > min) { px -= step; el.style.fontSize = px + 'px'; }
+  };
+  if (window.innerWidth <= 480) { shrink(r, 0.5, 11); return; }
+  shrink(t, 1, 22);
+  shrink(r, 0.5, 15);
+}
+// The first draw can happen before the game's font arrives, and the stand-in font is wider. Fit the
+// text again once the real one is there.
+if (typeof document !== 'undefined' && document.fonts?.addEventListener) {
+  document.fonts.addEventListener('loadingdone', _fitModBanner);
+}
+
 // Full re-render: replaces all of #app. Use surgical DOM updates mid-hand to avoid flash.
 function render(){
-  // Game screens dispatch through the Game registry (GAMES[screen].screen, registered by each game's
-  // file); the non-game shell screens stay in this local table.
+  // Games draw their own screen (set in GAMES). The other screens are listed here.
   const scr={intro:screenIntro,choice:screenChoice,borrow:screenBorrow,results:screenResults,devstats:screenDevStats,retention:screenRetention,devices:screenDevices,seedcheck:screenSeedCheck};
   const inner = (GAMES[S.screen]?.screen||scr[S.screen]||screenIntro)();
   document.getElementById('app').innerHTML=`<div class="app">
@@ -46,31 +66,7 @@ function render(){
   // Inject the modifier banner at the top of the panel after the screen HTML is in place.
   if (_panel && _mod) {
     _panel.insertAdjacentHTML('afterbegin', _mod);
-    if (window.innerWidth <= 480) {
-      const r = _panel.querySelector('.mod-banner-r');
-      if (r) {
-        r.style.whiteSpace = 'nowrap';
-        let fs = parseFloat(getComputedStyle(r).fontSize);
-        while (r.scrollWidth > r.clientWidth && fs > 11) { fs -= 0.5; r.style.fontSize = fs + 'px'; }
-      }
-    } else {
-      // Desktop: if the description would wrap, shrink the title to free horizontal room.
-      // Falls back to shrinking the description if title can't go smaller. Keeps the banner
-      // at single-line height so every screen has a predictable vertical budget.
-      const r = _panel.querySelector('.mod-banner-r');
-      const t = _panel.querySelector('.mod-banner-title');
-      if (r && t) {
-        r.style.whiteSpace = 'nowrap';
-        let tfs = parseFloat(getComputedStyle(t).fontSize);
-        while (r.scrollWidth > r.clientWidth && tfs > 22) {
-          tfs -= 1; t.style.fontSize = tfs + 'px';
-        }
-        let rfs = parseFloat(getComputedStyle(r).fontSize);
-        while (r.scrollWidth > r.clientWidth && rfs > 15) {
-          rfs -= 0.5; r.style.fontSize = rfs + 'px';
-        }
-      }
-    }
+    _fitModBanner();
   }
   _reapplyDragPos();
   _updateBalloonPosition();
@@ -87,12 +83,9 @@ function render(){
   _drawLayoutDebug();
 }
 
-// Smooth cross-screen render: wrap the full re-render in a View Transition so significantly different
-// screens (a new game, a hand's result panel, the next hand) crossfade instead of popping. Falls back
-// to a plain synchronous render() (which keeps card choreography, replay, and the layout suite intact)
-// whenever the API is unavailable (Node, Firefox, older Safari), the user prefers reduced motion, or a
-// test is running (__GAMBDLE_TEST__: the unit suite calls bjResolve/render directly and asserts on the
-// DOM synchronously, so it must never go async). Mid-hand renders keep calling render() directly.
+// Same as render(), but fades between screens. Falls back to a plain render() when the browser
+// can't do it, the player prefers reduced motion, or tests are running. During a hand, call
+// render() directly.
 function navRender(){
   if(typeof document==='undefined'
      || typeof document.startViewTransition!=='function'
@@ -113,10 +106,7 @@ function updateChipDisplay() {
 // ─── NAVIGATION & ACTIONS ────────────────────────────────────────────────
 
 function goTo(s){S.screen=s;navRender();} // crossfade screen changes (advanceTo → goTo, borrow, menu nav)
-// Shared skip logic for all_in_or_skip: push a skip entry, increment the hand counter, advance to the
-// next screen if done, otherwise reset and re-render. Everything game-specific (the history array, the
-// hand counter, the reset fn, the successor screen) is read from the Game registry keyed on `screen`,
-// so a caller only says which game and what entry to record.
+// Skips a hand on All In or Skip days: records it, then moves to the next hand or the next game.
 function _skipHand(screen, entry) {
   const g = GAMES[screen];
   gameHistory(screen).push(entry);
@@ -126,27 +116,21 @@ function _skipHand(screen, entry) {
   navRender();
 }
 
-// A game slot the player cannot legally bet in, even though the day-level bust check says they're
-// still alive: their stack clears the min_chips floor but not the slot's own cap on top of it (UTH
-// stakes at most 2/3 of the stack). Landing there means a bet screen with every button dead and no
-// route onward, so every path into a slot asks this first and moves past the slot instead.
-// Screen-level question only: the caller decides whether the slot is at its bet phase.
+// True when the player has chips but not enough to bet in this game. Hold'em only allows 2/3 of the
+// stack as a bet, so this can happen on days with a minimum bet. Check it before entering a game,
+// or the player gets stuck on a screen with every button disabled.
 function _noLegalBet(screen) { return !!GAMES[screen] && !canBetOn(screen); }
 
-// The next screen a player who can't bet here should land on: the run-order successor, walked until
-// it reaches a slot they can bet in (or falls off the end into results). A busted stack can't bet
-// anywhere, so it's left alone here and keeps the normal bust → borrow → results routing.
+// Skips past any game the player can't bet in. Busted players are left alone, since they go to the
+// borrow screen instead.
 function _skipUnbettable(s) {
   if (isChipBusted()) return s;
   while (_noLegalBet(s)) s = NEXT_SCREEN[s] || 'results';
   return s;
 }
 
-// Repairs a save left sitting on a bet phase the stack can't legally bet in. Only reachable from
-// runs saved before the borrow loan covered each slot's cap (a Pocket Change borrow handed back
-// exactly the 100-chip floor and returned the player to Hold'em, whose ante caps at 2/3 of that).
-// Runs once at boot, before first paint, so those runs resume on a playable screen. Bet phase only:
-// a mid-hand refresh has chips committed and must never be skipped out from under the player.
+// Rescues old saves stuck on a bet screen with no possible bet. Runs once at page load, and only on
+// a bet screen, because chips are already committed during a hand.
 function _unstickBetPhase() {
   const g = GAMES[S.screen];
   if (!g || S[g.phaseKey] !== 'bet') return;
@@ -173,62 +157,50 @@ function _nextHand(resetFn) {
   navRender();
 }
 
-// Advance to the next hand of the current game: the onclick target on every card game's result panel.
-// Dispatches through the Game registry so flow.js carries no per-game next-hand wrappers.
+// Goes to the next hand. Used by the button on every card game's result screen.
 function advanceHand(){ GAMES[S.screen].nextHand(); }
 
-// Enter the first game slot of the run at its bet phase. Reads the slot's phaseKey from the Game
-// registry so a swapped GAME1 (dev menu) initializes the right phase field, not a hardcoded bjPhase.
+// Starts the first game. The dev menu can change which game that is.
 function _enterFirstSlot(){ S.screen=GAME1; S[GAMES[GAME1].phaseKey]='bet'; }
 
-// Produces the standard result panel used by BJ, UTH-fold, etc.
-// detailHTML is injected between the delta line and the bottom control cluster: the bet inlay box
-// now shows the player's new running total after the hand, with the advance button beneath it
-// (width-matched to the Deal / Final Spin button via .game-controls).
+// The result screen shared by the card games: headline, chip change, `detailHTML`, then the new
+// total and the button to continue.
 function _resultPanel(dotsHTML, delta, headlineHTML, detailHTML, btnAction, btnText, panelCls='') {
   return `<div class="panel ${panelCls}" style="text-align:center">
     ${dotsHTML}
     <div class="divider"></div>
     <div class="result-head">
-      <div class="result-hl" style="color:${col(delta)}">${headlineHTML}</div>
-      <div class="result-sub" style="color:${col(delta)}">${csign(delta)} chips</div>
+      <div class="result-hl" style="color:${colFelt(delta)}">${headlineHTML}</div>
+      <div class="result-sub" style="color:${colFelt(delta)}">${csign(delta)} chips</div>
     </div>
     ${detailHTML}
     ${gameControls(betInlay('Total', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
   </div>`;
 }
 
-// The advance button (label + onclick) shown on a card game's result screen. Shared by Blackjack,
-// Hold'em and Poker, which all phrase it identically. Busted → go to results; the last hand of 3 →
-// the next game (worded "Final Round: Roulette" when roulette is the finale, else "Round 2: <name>");
-// any earlier hand → the next hand (via the registry-dispatched advanceHand()). `nextScreen` is
-// NEXT_SCREEN[game].
+// The label and action for the continue button on a card game's result screen: Game Over if busted,
+// Next Hand if there are hands left, otherwise the next game.
 function resultAdvanceBtn(isLast, nextScreen) {
   if (isChipBusted()) return { text: `Game Over ${icon('skull',{fill:true})}`, action: "advanceTo('results')" };
   // Hands left, but nothing legal to bet on them (see _noLegalBet): label the button for where the
   // run actually goes next instead of promising a hand the player can't play.
   if (!isLast && !_noLegalBet(S.screen)) return { text: 'Next Hand →',  action: 'advanceHand()' };
-  // Use the SHORT game name ("Hold'em", not "Ultimate Texas Hold'em") so the label fits the
-  // box-width advance button on one line at every breakpoint, especially the narrow 1024 panel.
+  // Use the short name ("Hold'em") so the button text fits on one line.
   const text = nextScreen === 'roulette' ? 'Final Round: Roulette →' : `Round 2: ${GAME_META[nextScreen].short} →`;
   return { text, action: `advanceTo('${nextScreen}')` };
 }
 
 // Plays a transition sound scaled to how well the player is doing.
 function sndAdvance(){if(S.chips>=2000)sndBigWin();else if(S.chips>=700)playMp3('assets/sounds/mediumbet.mp3');else playMp3('assets/sounds/smallbet.mp3');}
-// Navigates between games; redirects to results early if the player is busted (<10 chips).
-// If the borrow option is still available when a bust is detected, shows the borrow screen first.
+// Moves to another screen. Busted players go to the borrow screen if they can still take a loan,
+// and to the results if not.
 function advanceTo(s){
   // Walk past any slot whose cap leaves the player no legal bet (see _noLegalBet) before the
   // routing below reads `s`, so a skipped slot still gets the ladder detour / results recalc it
   // would have got from its own successor.
   s = _skipUnbettable(s);
-  // The Ladder mod day: a completed run to 'results' detours once through the free bonus round, but
-  // only after roulette has resolved (rResult set) and the ladder hasn't been played yet. The two
-  // states that DON'T earn it both move straight to results (so the chip recalc below runs): a player
-  // who borrowed and then recovered, and a player who busted without ever borrowing. Equivalently the
-  // detour fires when bust and borrow agree (isChipBusted()===S.borrowUsed): a clean finish (neither)
-  // or a borrowed-and-still-busted finish.
+  // On Ladder days, finishing the run goes to the bonus round first. It only happens once roulette
+  // is done, and not for a player who went bust without borrowing or who borrowed and recovered.
   if(s==='results')s=next(s,{ladderFree:ladderMode().detourToday,ladPlayed:!!S.ladResult,rResolved:S.rResult!==null,busted:isChipBusted(),borrowUsed:S.borrowUsed});
   if(isChipBusted()&&_canShowBorrow()){
     if(s!=='results'){
@@ -237,9 +209,8 @@ function advanceTo(s){
     }else{
       // Explicit "Game Over" bust from a result phase: determine where to return if they borrow.
       const ret=_borrowReturnScreen();
-      // Reset the current game to bet phase so returning lands on a fresh hand (no-op for single-run
-      // games, which have no reset slot). The borrow flow only returns the three card games here.
-      GAMES[ret]?.reset('borrow-prep');   // see the reset(reason) rules in core.js; ret may be a non-game screen (results), hence the `?.` guard
+      // Start a fresh hand, ready for when the player comes back with a loan.
+      GAMES[ret]?.reset('borrow-prep');   // `ret` might not be a game
       S.borrowReturnScreen=ret;
     }
     sndAdvance();goTo('borrow');return;
@@ -249,28 +220,88 @@ function advanceTo(s){
   if(s!=='results'&&!(s==='ladder'&&ladderMode().detourToday)&&isChipBusted())s='results';
   if(s==='results'&&!DEV_OVERRIDE){
     const _calc=recalcChips();
-    // Fall back to the current saved value if the recalculation is non-finite (corrupted history).
-    // Skipped in dev mode so dev-menu chip bonuses aren't recomputed away on the results screen.
-    // Clamp at 0: balances never go negative (debit() floors at 0), so a sub-zero recalc is a corrupt save.
+    // Keep the saved total if the history is unreadable. Never go below 0.
     S.chips=Number.isFinite(_calc)?Math.max(0,_calc):S.chips;
   }
   if(PROGRESS_STAGES.has(s))_submitProgress(s);
   sndAdvance();goTo(s);
 }
 
-// Returns the screen to navigate to after a borrow, based on where the player is mid-run:
-// stay on the current game if it has hands left, else its Run-order successor (via next()).
+// Where to go after a loan: back to this game if it has hands left, otherwise the next one.
 function _borrowReturnScreen(){
   const hk=GAMES[S.screen]?.handKey;          // the 3-hand card games carry one; single-run games don't
   const hand=hk ? S[hk] : undefined;
   return hand===undefined ? S.screen : next(S.screen,{handsLeft:hand<3});
 }
 function startGame(){
+  if(startNewDayIfNeeded(true))return; // the tab was left open overnight
   sndChip('allin');
   // Player's Choice day: divert to the picker before the first game. The pick screen commits
   // S.pcPick, then routes into GAME1 (see pickModifier). On a normal day, go straight to Blackjack.
   if(pendingPlayersChoice()){S.screen='choice';navRender();_submitStart();return;}
   _enterFirstSlot();navRender();_submitStart();
+}
+
+// ─── NEW DAY AND NEW VERSION ──────────────────────────────────────────────────
+// Phones keep tabs open for days. When the player comes back, reload if it's a new day or if a newer
+// version of the game is out. Never in the middle of a run.
+
+// PURE: should an open page move on to the new day?
+//   daysOld    how many days ago the page's day was
+//   screen     the current screen
+//   submitted  whether the finished run's score has reached the server
+// A run from yesterday can be finished, because the server still accepts it. Anything older can't be
+// submitted, so there's no point carrying on.
+function _shouldStartNewDay(daysOld, screen, submitted){
+  if(daysOld<1) return false;
+  if(daysOld>1) return true;
+  return screen==='intro' || (screen==='results' && submitted);
+}
+const _scoreSubmitted = () => !!_ls.getItem(`gambdle_submitted_${getDailySeed()}`);
+// Dev, test and archive pages stay put, and so does a page with a dialog open (someone may be typing).
+const _staysPut = () => !!(DEV_OVERRIDE || _testActive() || _backlogSeed);
+const _dialogOpen = () => !!document.querySelector('.info-modal');
+
+// Reloads for the new day if it's time to. Returns true if it did. `force` ignores open dialogs.
+function startNewDayIfNeeded(force){
+  if(_staysPut() || (!force && _dialogOpen())) return false;
+  const daysOld=_seedDayIndex(liveSeed())-_seedDayIndex(getDailySeed());
+  if(!_shouldStartNewDay(daysOld,S.screen,_scoreSubmitted())) return false;
+  _doReload();
+  return true;
+}
+
+// Compares this page with version.txt on the site. If they differ, downloads every file again and
+// reloads. Browsers can bring back an old tab with old files, which would deal the wrong cards. Tries
+// at most every 15 minutes, in case the site itself is still updating.
+let _versionCheckedAt=0;
+async function reloadIfOutdated(){
+  const idle=()=>!_staysPut() && !_dialogOpen() && (S.screen==='intro' || (S.screen==='results' && _scoreSubmitted()));
+  if(!idle() || location.protocol==='file:' || Date.now()-_versionCheckedAt<15*60000) return;
+  _versionCheckedAt=Date.now();
+  try{
+    const res=await fetch(`version.txt?t=${Date.now()}`,{cache:'no-store'});
+    const latest=res.ok?(await res.text()).trim():'';
+    if(!/^v\d+\.\d+$/.test(latest) || latest===GAME_VERSION) return;
+    if(Date.now()-(+sessionStorage.getItem('gambdle_update_tried')||0)<15*60000) return;
+    sessionStorage.setItem('gambdle_update_tried',Date.now());
+    const files=[location.pathname+location.search,...[...document.querySelectorAll('script[src],link[href*="styles.css"]')].map(el=>el.src||el.href)];
+    const got=await Promise.all(files.map(f=>fetch(f,{cache:'reload'})));
+    if(got.every(r=>r.ok) && idle()) _doReload(); // the player may have started while this was loading
+  }catch(_e){} // offline: keep playing what we have
+}
+
+// Runs at page load and each time the player comes back to the tab.
+async function _onReturn(){
+  if(document.hidden) return;
+  // A finished run whose score didn't get through: send it before moving on.
+  if(S.screen==='results' && liveSeed()!==getDailySeed() && !_staysPut() && !_scoreSubmitted()) await submitAndFetchLeaderboard();
+  if(!startNewDayIfNeeded()) reloadIfOutdated();
+}
+function watchForUpdates(){
+  _onReturn();
+  document.addEventListener('visibilitychange',_onReturn);
+  window.addEventListener('pageshow',e=>{ if(e.persisted) _onReturn(); });
 }
 
 // Fire-and-forget: records that this device started today's game.
@@ -288,10 +319,8 @@ async function _submitStart() {
   if (res && res.ok) _ls.setItem(key, '1');
 }
 
-// Fire-and-forget: records that this device took the borrow loan today (only when the chips are
-// actually accepted via borrowChips (declining doesn't fire this). Skipped in dev/test/backlog
-// modes; deduplicated per device per day via localStorage (borrow is once-per-day anyway).
-// Requires a `borrows` table in Supabase; see .claude/VERSIONS.md for setup SQL.
+// Tells the server this device took the loan today. Sent once per day, and never from dev, test or
+// archive runs. Declining the loan doesn't send it.
 async function _submitBorrow() {
   const seed = getActiveSeed();
   const key = `gambdle_borrowed_${seed}`;
@@ -304,10 +333,8 @@ async function _submitBorrow() {
   if (res && res.ok) _ls.setItem(key, '1');
 }
 
-// Fire-and-forget: records the furthest game stage this device reached today (beaconed on entry to
-// UTH and Roulette via advanceTo). Lets dev stats bucket non-completers by where they stopped.
-// Skipped in dev/test/backlog modes; deduplicated per device/day/stage via localStorage.
-// Requires a `progress` table in Supabase; see .claude/SUPABASE.md.
+// Tells the server which game this device has reached, so dev stats can show where people stop.
+// Sent once per game per day, and never from dev, test or archive runs.
 async function _submitProgress(stage) {
   const seed = getActiveSeed();
   const key = `gambdle_progress_${seed}_${stage}`;
@@ -320,17 +347,13 @@ async function _submitProgress(stage) {
   if (res && res.ok) _ls.setItem(key, '1');
 }
 
-// ─── History restore ──────────────────────────────────────────────────────────
-// The daily streak is computed only from localStorage (gambdle_history), so a wiped or reset copy
-// on the phone drops a long streak to 0 even though the server still has every submitted day. At
-// load, restoreHistory() fetches this device's submitted (seed, chips) rows and fills in any day the
-// local copy is missing, and raises gambdle_highscore (plus its cosmetic unlocks) if the server's
-// best is higher. Runs once per device per day; skipped in dev/test/backlog. Requires the
-// get_device_history RPC (supabase/device-history.sql).
+// ─── HISTORY RESTORE ────────────────────────────────────────────────────────
+// Streaks are counted from history saved on the device. If that gets wiped, this fills the missing
+// days back in from the scores the server has, once a day at page load. It also restores the high
+// score and any unlocks that go with it.
 
-// PURE: no S, no DOM, no storage. Adds only seeds `local` lacks (a local entry always wins) and
-// ignores rows after `today` or with non-numeric chips. Returns { hist, added, best } where best is
-// the highest chips across the merged history.
+// PURE: adds the days missing from `local`. Days already there are never changed, and future days
+// or bad values are skipped. Returns the new history, how many days were added, and the best score.
 function _mergeHistory(local, rows, today) {
   const hist = { ...local };
   let added = 0;
@@ -363,31 +386,20 @@ async function restoreHistory() {
     for (const u of UNLOCKS) if (best >= u.threshold && !getPref(u.prefKey)) setPref(u.prefKey, true);
   }
   _ls.setItem(key, String(today));
-  // Mid-hand screens update surgically, never via render(); the restored streak shows on the next screen.
+  // Don't redraw during a hand. The streak will show on the next screen.
   if ((added || best > high) && !GAMES[S.screen]) render();
 }
 
-// The game stages a progress beacon fires on (entry to game 2, the roulette finale, and the Ladder
-// bonus round on ladder_day). Game 1 is already covered by the `starts` row, and reaching 'results'
-// is covered by the score submission. 'ladder' only occurs on ladder_day; it's a no-op otherwise.
+// The screens that count as progress. Starting game 1 and finishing the run are tracked separately.
 const PROGRESS_STAGES = new Set([GAME2, 'roulette', 'ladder']);
 
-// ─── Client/device profile beacon (Devices dev page) ─────────────────────────
-// Fire-and-forget at app LOAD: INSERTs ONE row per device/day describing this client's viewport,
-// browser/OS, traffic source, and environment prefs. Powers the dev-only "Devices" screen
-// (goTo('devices'), fetchDevices in dev.js). Analytics-only: every field is client-asserted and
-// unvalidated (NOT leaderboard-grade). Captured at load so the referrer is freshest and even players
-// who bounce on a broken layout are sampled. Skipped in dev/test/backlog; deduped per device/day via
-// localStorage (key set only on a 2xx). A plain INSERT (not an upsert) on purpose: a merge-duplicates
-// upsert needs anon SELECT on the table, which would expose the raw `ua`, so we forgo updates and let
-// the (seed,fingerprint) PK turn the rare double-fire (cleared storage) into a harmless 409. Called
-// once from game.js boot (gated there to never fire under the unit-test harness). Requires a `clients`
-// table + `clients_public` view; see supabase/clients.sql.
+// ─── DEVICE INFO ────────────────────────────────────────────────────────────
+// Sends one row per device per day with screen size, browser and where the visit came from, for the
+// dev Devices page. Never sent from dev, test or archive runs. This is an insert and not an update,
+// because updating would mean letting the public read the table.
 
-// Parse a userAgent into coarse browser/os tokens: cheap GROUP BY on the read side. Pure (string in,
-// tokens out), so it's unit-testable. Order matters: Edge ('Edg/') and Chromium-derivatives (Opera
-// 'OPR/', Samsung) are checked before Chrome, and Chrome before Safari, because every Chromium UA
-// also contains 'Safari' (and Chromium UAs contain 'Chrome').
+// Turns a browser's user-agent text into short names. The order matters: Edge, Opera and Samsung
+// also say "Chrome", and Chrome also says "Safari".
 function _parseUA(ua){
   const s = (ua || '').toLowerCase();
   const browser = /edg\//.test(s) ? 'edge'
@@ -420,9 +432,8 @@ function _srcToken(){
   } catch { return 'direct'; }
 }
 
-// Environment prefs bundle. tz = getTimezoneOffset() in minutes (positive = west of UTC; Phoenix=420).
-// `private` flags the localStorage→sessionStorage fallback (private browsing), which explains some
-// device-id churn behind the retention undercount. Each matchMedia read is defensive.
+// Device settings. tz is minutes behind UTC. `private` means localStorage was blocked, which
+// usually means private browsing and explains some devices that look new every day.
 function _clientPrefs(){
   const mm = (q) => { try { return matchMedia(q).matches; } catch { return false; } };
   return {
@@ -456,15 +467,9 @@ async function _submitClient() {
   if (res && res.ok) _ls.setItem(key, '1');
 }
 
-// Fire-and-forget: snapshots where this device is the moment the tab hides (visibilitychange→hidden)
-// or the page is torn down (pagehide): the exact screen, its phase, the hand index (3-hand games),
-// and the live chip count. Upserts ONE row per device/day (Prefer: merge-duplicates → last write
-// wins), so the final snapshot is wherever the player actually quit. Powers the dev-only Retention
-// page's quit block. Skipped in dev/test/backlog; a module-level signature guard suppresses redundant
-// identical writes (the hide events fire on every tab-switch / phone-lock, not just the final exit).
-// Uses keepalive so the request survives an unloading page (a plain fetch would be cancelled).
-// Analytics-only: chips here are client-reported and unvalidated, unlike the `scores` submission.
-// Requires a `quits` table in Supabase; see .claude/SUPABASE.md.
+// Records where the player was each time the tab is hidden or closed: screen, phase, hand and
+// chips. The last one of the day wins, so it shows where they quit. Used by the dev Retention page.
+// keepalive lets the request finish while the page is closing.
 let _lastQuitSnap = '';
 function _submitQuit() {
   if (DEV_OVERRIDE || _testActive() || _backlogSeed) return;
@@ -485,9 +490,7 @@ function _submitQuit() {
   });
 }
 
-// visibilitychange→hidden is the reliable "leaving" signal on mobile (fires on tab-switch, phone-lock,
-// and close); pagehide is the desktop-navigation backup. beforeunload/unload are unreliable, so we
-// don't use them. Registered at load like the other window listeners (windows.js).
+// On phones, "hidden" is the only reliable sign that someone is leaving. pagehide covers desktop.
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden) _submitQuit(); });
   window.addEventListener('pagehide', _submitQuit);

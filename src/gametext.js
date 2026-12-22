@@ -1,37 +1,29 @@
-// 
+//
 // GAMBDLE GAME TEXT. Edit the text in this file freely.
-// 
-// All the editable player-facing copy lives in this one file:
-//   TUTORIAL_TIPS     one-time XP-balloon tips (first bet, first showdown, …)
-//   WHATS_NEW         the one-off announcement balloon for returning players
-//   ABOUT_GAMBDLE     File → About Gambdle subtitle/body
-//   INFO_SECTIONS     Help-menu windows (How to Play / Blackjack / Hold'em / …)
-//   POPUP_MESSAGES    the (currently disabled) first-visit welcome popup
-//   STATUS_HINT       the status-bar hint line shown per screen
-//   buildShareText    the "Copy & Share" text template on the results screen
-// 
-// Bodies accept simple HTML such as <b>, <br>, or <span>. Text that is part of a
-// game mechanic (modifier titles/descriptions, button labels, result headlines)
-// stays with its feature: modifiers in src/modifiers.js, screens in the game files.
-// 
-// ─── TUTORIAL TIPS ─────────────────────────────────────────────────────────
-// Small popups (the XP balloon) that show the first time a player runs into each
-// situation, and then never again. They stay light on purpose: they only point
-// out the things people tend to trip over (mostly the ways this Ultimate Texas
-// Hold'em is not the same as regular Hold'em), rather than teaching every game
-// from scratch. Players can switch them off from the Help menu under "Tips".
-// 
-// EDITING: change any title or body string below. To drop a tip, delete its
-// entry here and remove its id from TUTORIAL_ORDER. To add one, add an entry,
-// add its id to TUTORIAL_ORDER, and declare its trigger as a row in the
-// TIP_ELIGIBILITY registry (src/windows.js) · {screen, phase?, gate?, tip}.
-// 
-// WHEN EACH TIP FIRES (declared in TIP_ELIGIBILITY, keyed by these ids):
-//   modifier     the intro screen (points at the daily rule banner)
-//   bj_hands     first Blackjack bet screen
-//   uth_bet      first Hold'em bet screen
-//   uth_raise    first Hold'em decision (preflop)
-//   uth_turn     Hold'em river decision (all 5 cards out: raise 1x or fold, no check)
+//
+//   TUTORIAL_TIPS     one-time tips
+//   WHATS_NEW         announcement for returning players
+//   ABOUT_GAMBDLE     File → About Gambdle
+//   INFO_SECTIONS     the Help windows
+//   POPUP_MESSAGES    first-visit welcome popup (turned off)
+//   STATUS_HINT       the line at the bottom of each screen
+//   buildShareText    the Copy & Share text
+//
+// You can use simple HTML such as <b> and <br>. Modifier names are in modifiers.js, and button
+// labels are in each game's own file.
+//
+// ─── TUTORIAL TIPS ──────────────────────────────────────────────────────────
+// Small popups that each show once, for things that catch people out. Players can turn them off in
+// the Help menu.
+//
+// To change a tip, edit its text below. To remove one, delete it here and from TUTORIAL_ORDER. To
+// add one, add it in both places and say when it shows in TIP_ELIGIBILITY (windows.js).
+//
+//   modifier     intro screen
+//   bj_hands     first Blackjack bet
+//   uth_bet      first Hold'em bet
+//   uth_raise    first Hold'em decision
+//   uth_turn     last Hold'em decision (raise or fold)
 //   uth_qualify  first Hold'em showdown
 
 const TUTORIAL_TIPS = {
@@ -72,15 +64,12 @@ const TUTORIAL_ORDER = ['modifier', 'bj_hands', 'uth_bet', 'uth_raise', 'uth_tur
 const TUTORIAL_OFF_NOTE =
   "<br><br><span style=\"opacity:.7;font-size:.92em\">You'll see each of these just once. You can turn them off in the Help menu.</span>";
 
-// ─── "WHAT'S NEW" ANNOUNCEMENT ─────────────────────────────────────────────
-// A one-off balloon shown on the intro screen to RETURNING players (anyone who has finished at least
-// one run) whose Tips are on, to flag changes to the game.
-//   • Edit `title` / `body` freely · `body` accepts simple HTML (<b>, <br>, …).
-//   • Bump `id` whenever you ship an update you want to announce; each id shows at most once per
-//     player, so changing it makes the note re-appear for everyone.
-//   • Set `enabled: false` to turn it off entirely.
-// Brand-new players are silently opted out of the *current* note (they only ever see FUTURE ones);
-// their normal new-player tutorial tips above are unaffected. Honors the Help-menu "Tips" off switch.
+// ─── "WHAT'S NEW" ANNOUNCEMENT ──────────────────────────────────────────────
+// Shown once on the intro screen to returning players who have tips on.
+//   Edit `title` and `body` freely.
+//   Change `id` to show a new note. Each id shows once per player.
+//   Set `enabled: false` to turn it off.
+// New players don't see the current note, only later ones.
 const WHATS_NEW = {
   enabled: true,
   id: 'v1.79',
@@ -88,10 +77,8 @@ const WHATS_NEW = {
   body: "By player request, a donate button has been added to the menu bar. Thanks for playing!",
 };
 
-// ─── ABOUT GAMBDLE ─────────────────────────────────────────────────────────
-// Shown by File → "About Gambdle". The ♠ GAMBDLE logo at the top is fixed; edit the `subtitle`
-// (the small line under the logo, like the front page) and the `body` below it freely. `body`
-// accepts simple HTML: <b>, <br>, <a href="…">, <p>, etc.
+// ─── ABOUT GAMBDLE ──────────────────────────────────────────────────────────
+// File → About Gambdle. `subtitle` is the line under the logo. `body` can use simple HTML.
 const ABOUT_GAMBDLE = {
   subtitle: "By jrhsk8",
   body: `https://github.com/jrhsk8/Gambdle<br>
@@ -100,10 +87,9 @@ const ABOUT_GAMBDLE = {
   `,
 };
 
-// ─── DONATE ────────────────────────────────────────────────────────────────
-// Shown by the "Donate" menu-bar tab (showDonate, windows.js). `url` is the Ko-fi page; `heading`
-// is the line under the icon; `body` accepts simple HTML and `btn` is the button label. Edit freely
-// (no em dashes · see COPY-STYLE.md). The button + raw-URL fallback are built around these.
+// ─── DONATE ─────────────────────────────────────────────────────────────────
+// The Donate window. `url` is the Ko-fi page, `heading` is the line under the icon and `btn` is the
+// button text. `body` can use simple HTML. No em dashes, see COPY-STYLE.md.
 const DONATE = {
   url: "https://ko-fi.com/jrhsk8",
   heading: "Help support Gambdle!",
@@ -112,10 +98,8 @@ const DONATE = {
   btn: "Donate on Ko-fi",
 };
 
-// ─── HELP-MENU WINDOWS ─────────────────────────────────────────────────────
-// Text shown by the Help menu (How to Play / Blackjack / Hold'em / Roulette / Poker Hands).
-// Edit any title/body freely; bodies accept simple HTML. suitSpans renders ♠♥♦♣ as coloured
-// glyphs for the Poker Hands table.
+// ─── HELP WINDOWS ───────────────────────────────────────────────────────────
+// The text in the Help menu. Edit freely. suitSpans colours the ♠♥♦♣ symbols.
 const _SUIT_CLS_MAP={'♠':'sym-s','♥':'sym-h','♦':'sym-d','♣':'sym-c'};
 function suitSpans(s){return s.replace(/[♠♥♦♣]/g,m=>`<span class="${_SUIT_CLS_MAP[m]}">${m}︎</span>`);}
 
@@ -191,10 +175,9 @@ const POPUP_MESSAGES = {
   },
 };
 
-// ─── STATUS BAR HINTS ──────────────────────────────────────────────────────
-// The hint line in the bottom status bar, keyed by screen (rendered by
-// statusBar()). Screens without an entry show "Ready.". The .sb-prefix /
-// .sb-suffix spans are hidden on narrow screens to keep the bar on one line.
+// ─── STATUS BAR HINTS ───────────────────────────────────────────────────────
+// The line at the bottom of each screen. Screens not listed show "Ready.". The .sb-prefix and
+// .sb-suffix parts are hidden on phones to save room.
 const STATUS_HINT = {
   intro:    'Idle · Start a new game.',
   bj:       'Blackjack · Choose action.',
@@ -208,13 +191,10 @@ const STATUS_HINT = {
   retention: 'Dev mode · Retention & drop-off.',
 };
 
-// ─── SHARE TEXT ────────────────────────────────────────────────────────────
-// The text behind the results screen's "Copy & Share" button (and the preview
-// box above it). Edit the line list freely; the (sign(...)) values are each
-// game's net chips and `trophy` is the score-tier emoji.
-// The Ladder's share line (empty array when the run wasn't played today).
-// Format: chips bare, rung in parentheses. A free-entry crash shows no chip
-// number on purpose: +0 reads flat and the crash is the story.
+// ─── SHARE TEXT ─────────────────────────────────────────────────────────────
+// What Copy & Share copies.
+// The Ladder's line, or nothing if it wasn't played. A free-entry crash shows no number, because
+// "+0" doesn't say much.
 function _ladShareLine(){
   const lad = S.ladResult;
   if (!lad) return [];
@@ -233,9 +213,8 @@ function buildShareText(){
   const g1=GAME_META[GAME1],g2=GAME_META[GAME2];
   const trophy=getTier(S.chips).emoji;
   const modTitle = getMod('title');
-  // Top-percentile brag, appended to the chip-total line only when the player landed in the
-  // top half. The percentile arrives async after the share box first renders, so the
-  // leaderboard fetch caches it (_lbTopPct) and re-renders the box · see _refreshShareBox.
+  // Adds "Top X%" if the player finished in the top half. The ranking arrives after the screen is
+  // drawn, so the share box is redrawn when it does.
   const topSuffix = (_lbTopPct != null && _lbTopPct <= 50) ? ` (Top ${_lbTopPct}%)` : ``;
   return [
     `🎰 Gambdle #${S.day}`,

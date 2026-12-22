@@ -68,12 +68,8 @@ function evalBet(idx,result){
   return false;
 }
 
-// The one place that answers "which numbers does this Tile cover?" so no other code has to
-// hand-maintain a parallel table that could drift from evalBet's own win rule. Derives the
-// covered-number set by walking 1-36 and asking evalBet, then memoizes per index since R_BETS
-// never changes at runtime. Index 0 (green zero) returns [] by convention: outside bets all lose
-// on zero, and the coverage set exists to answer "which other numbers overlap this Tile", not
-// "does this Tile win on 0".
+// Which numbers a tile covers, found by asking evalBet about each one. The answer is saved because
+// it never changes. Zero returns an empty list, since it doesn't overlap any other tile.
 const _coverageCache = new Map();
 function betCoverage(i){
   if(_coverageCache.has(i)) return _coverageCache.get(i);
@@ -88,10 +84,8 @@ function betCoverage(i){
 // Alternate name some callsites/tests use for the same function; prefer betCoverage in new code.
 const getRBetNums = betCoverage;
 
-// Group definitions for the force-group Modifiers: each named group IS one of the outside-bet Tiles
-// (the dozens, the halves, even/odd, red/black), so its winning-number set is exactly that Tile's
-// betCoverage, not a hand-copied list that could drift from it. `bannedIdx` is genuinely extra
-// (non-coverage) metadata: which board Tile to lock out because it's the group itself.
+// For days when the winner is guaranteed to be in a group, such as 1-12 or red. Each group matches
+// a tile on the board. `bannedIdx` is that tile, which can't be bet on because it would always win.
 const R_GROUP_INFO={
   '1_12':  {nums:new Set(betCoverage(40)),bannedIdx:40},
   '13_24': {nums:new Set(betCoverage(41)),bannedIdx:41},
@@ -110,9 +104,8 @@ const chipLbl = amt => { const d=chipDispDiv(); const v=d===1?amt:Math.round(amt
 
 // ─── ROULETTE BOARD ──────────────────────────────────────────────────────
 
-// Under a force-group mod the winner is guaranteed to fall in a number group. A bet is blocked if it can
-// never win (no overlap with the group) or always wins (it covers every number in the group: the exact
-// group tile, or any superset like 19-36 over 25-36). Only genuinely uncertain bets stay open. No mod means open.
+// On those days, a bet is blocked if it could never win or would always win. On normal days nothing
+// is blocked.
 function rBetBlocked(i){
   const fg=getMod('r_force_group'),grp=fg?R_GROUP_INFO[fg]:null;
   if(!grp||i==null)return false;
@@ -146,9 +139,9 @@ function rBoard(){
     return'';
   };
   const lbl=i=>{
-    // A boosted mid-grid pocket (Sweet Sixteen's 16, or any non-zero hot number) gets an in-tile corner
-    // flame; the below-tile r-pay-lbl is reserved for the zero cell and the color tiles, which have
-    // clear space beneath them (a below-tile flame on 16 would collide with the dozens row).
+    // Numbers in the middle of the board show the flame in the corner of the tile. Below the tile
+    // it would cover the row underneath. Zero and the colour tiles have room below, so theirs goes
+    // there.
     if(rMod==='hotnum'&&i===hot.num&&hot.num!==0) return `<span class="r-fire-badge">${icon('flame')}</span>`;
     const t=boostLabel(i);
     return t?`<span class="r-pay-lbl">${t}</span>`:'';
@@ -247,9 +240,8 @@ function drawWheel(cnv,wAngle,balls){
 // Quartic ease-out: fast start, long gentle settle (how a real ball loses momentum).
 function _wheelEase(t){return 1-Math.pow(1-t,4);}
 
-// Builds the pure geometry for a spin: where the wheel and ball(s) end up, derived from
-// S.rSpin/S.rSpin2 and the canvas size. No canvas/DOM/audio here. A resume rebuilds the identical
-// spec from the same S fields, so the animation restarts exactly where a fresh spin would have gone.
+// Works out where the wheel and balls will stop, from S.rSpin and S.rSpin2. After a refresh it
+// gives the same answer, so the animation ends in the same place.
 function _wheelSpinSpec(size){
   const N=37,seg=2*Math.PI/N;
   const tidx=WO.indexOf(S.rSpin);
@@ -263,11 +255,8 @@ function _wheelSpinSpec(size){
   const R=size/2-6;
   const bRi=R*0.91,bRf=R*0.68;
 
-  // Ball specs. Ball 1 lands at the top pointer (-pi/2), where the wheel has been rotated to seat
-  // S.rSpin. For Double Ball, ball 2 lands on S.rSpin2's pocket: its final angle is offset from the
-  // top by the pocket distance between the two numbers on the wheel, so both balls sit in real
-  // pockets. Both balls are drawn identically (same size, radius and tint as the single-ball wheel);
-  // only their revolution counts differ so they trace separate paths before settling.
+  // Ball 1 stops at the pointer at the top. On Double Ball days, ball 2 stops wherever its number
+  // is on the wheel. They look the same but go round a different number of times.
   const ballSpecs=[{finalA:-Math.PI/2, revs:11, rf:bRf, rad:8, tint:null}];
   if(S.rSpin2!=null){
     const tidx2=WO.indexOf(S.rSpin2);
@@ -276,9 +265,7 @@ function _wheelSpinSpec(size){
   return {wFinal, bRi, ballSpecs};
 }
 
-// Plays `spec` on `cnv` over DUR ms, easing the wheel angle and each ball's angle/radius toward its
-// resting spot, then fires `onDone`. Knows nothing about audio, settle timing, or what happens
-// after: running the animation is its whole job.
+// Animates the wheel and balls for DUR milliseconds, then calls onDone. Sound is handled elsewhere.
 function _runWheelAnim(cnv, spec, DUR, onDone){
   const {wFinal, bRi, ballSpecs}=spec;
   const t0=performance.now();
@@ -295,13 +282,9 @@ function _runWheelAnim(cnv, spec, DUR, onDone){
   requestAnimationFrame(frame);
 }
 
-// Plays the preloaded ball sound (or runs muted/on error) and reports back through one callback
-// instead of the caller juggling Audio events directly: `ready({durationMs, settleMs, onEnded})`
-// fires once with the timing to animate for. `onEnded`, if given, is the real audio's 'ended' event
-// (another way the spin can finish, on top of the animation completing on its own; see
-// startWheelAnim); it's omitted for the muted/no-audio/error paths, which have no audio to end and
-// so settle on the animation alone. This is the only function that touches _rouletteAudio, so the
-// mute/duration/error branching lives in exactly one place.
+// Plays the ball sound, then calls ready({durationMs, settleMs, onEnded}) with how long to animate
+// for. onEnded is missing if there is no sound to wait for, e.g. when muted or if the sound failed
+// to load.
 function _playRouletteAudio({ready}){
   const audio=_rouletteAudio;
   if(!audio){ ready({durationMs:R_SPIN_MS, settleMs:R_SETTLE_MUTED_MS}); return; }
@@ -317,26 +300,15 @@ function _playRouletteAudio({ready}){
   }
 }
 
-// The one decision point for "the spin is over, resolve it": whichever signal lands first among
-// audio 'ended', the animation completing, an audio 'error', or the absolute ceiling below resolves
-// the spin exactly once via runReveal's finish(). Without this the wheel hangs forever (player
-// stranded on "Spinning!") whenever the audio element never emits 'ended': tab backgrounded
-// mid-spin, a throttled/suspended element, iOS's per-session HTMLAudioElement limit, or play()
-// blocked without rejecting (the same stall sndShuffle guards against with its 2000ms ceiling). The
-// ceiling covers the worst case where audio metadata never loads and no other signal fires; its
-// slack is past the longest real path so a normal spin is never cut short. The signal (!S.rResult)
-// plus _resolveRoulette's own `if(S.rResult)return` are a second layer of protection against the
-// iOS-audio double-fire / late-error stall class.
+// Decides when the spin is over: the sound ending, the animation ending, a sound error or a time
+// limit, whichever comes first. Without the time limit, a browser that never reports the sound
+// ending would leave the player stuck on "Spinning!". Only the first one counts.
 function _wheelSettle(){
   return runReveal({steps:[],finishAt:null,ceilingMs:R_SPIN_MS+R_SETTLE_MS+2500,signal:()=>!S.rResult,onFinish:rFinish});
 }
 
-// Plays the roulette ball audio and animates the wheel for exactly the same duration. The one
-// entry point tying the four pieces above together: build the spec from S.rSpin(2), run the
-// animation, let the audio adapter report its own completion, and let _wheelSettle decide when
-// the spin is actually over. Resume (GAMES.roulette.resume) calls this same function once the
-// spin numbers are known, rebuilding the identical spec, so there's no separate resume path to
-// keep in sync.
+// Spins the wheel for exactly as long as the ball sound. Also used to restart the spin after a
+// refresh.
 function startWheelAnim(){
   const cnv=document.getElementById(DOM.rouletteWheel);
   if(!cnv)return;
@@ -347,11 +319,8 @@ function startWheelAnim(){
   const _rev=_wheelSettle();
   const finishOnce=()=>_rev.finish();
   _playRouletteAudio({
-    // Once the track length (or the fixed muted timing) is known: run the animation for exactly
-    // that long and settle `settleMs` after it finishes, a guaranteed finish signal even when
-    // audio 'ended' never fires (the animation runs for the audio's duration regardless). When
-    // real audio is playing, also wire its own 'ended' as a second, usually-earlier-arriving path
-    // to the same settle: whichever signal lands first wins, matching runReveal's single-fire finish.
+    // Animate for the length of the sound, then finish. If the sound reports that it ended first,
+    // finish then.
     ready: ({durationMs, settleMs, onEnded})=>{
       _runWheelAnim(cnv, spec, durationMs, ()=>setTimeout(finishOnce,settleMs));
       if(onEnded) onEnded(()=>setTimeout(finishOnce,settleMs));
@@ -361,11 +330,7 @@ function startWheelAnim(){
 
 // ─── ROULETTE SCREENS ────────────────────────────────────────────────────
 
-// Wraps one evaluated bet (a {pick, won, delta, pay, …} from _evalBets, or the legacy single-bet
-// result shape) with the display props both the respin-preview screen and the final-result screen
-// need, so a formatting tweak (color rule, signed-amount format) changes in one place instead of
-// being re-derived per screen. Screens still own their own row markup/layout (font sizes, separators
-// differ between the two), just not the label/color/amount derivation.
+// Adds the label, colour and amount text to a finished bet, for the re-spin and result screens.
 function _betDisplay(b){
   return {
     pick:  b.pick,
@@ -383,25 +348,19 @@ function rResultNumsHTML(){
   return `<div class="r-res-nums" style="display:flex;justify-content:center;gap:10px;margin-bottom:4px">
       ${nums.map(n=>`<div class="r-res-num ${rCls(n)}">${n}</div>`).join('')}
     </div>
-    <div style="font-size:.88rem;color:var(--shadow);margin-bottom:6px">${nums.map(rName).join(' & ')}</div>`;
+    <div style="font-size:.88rem;color:var(--cream);margin-bottom:6px">${nums.map(rName).join(' & ')}</div>`;
 }
 
-GAMES.roulette.screen = screenRoulette; // register into the Game registry (defined just below; core.js loads first)
-// No GAMES.roulette.rulesFor: spinModsFor/evalBetModsFor are this game's rule bundles, but they take
-// a different shape than bjRulesFor/uthRulesFor. They also take non-modifier inputs (locked bets,
-// the win multiplier, the day's spin override), and roulette needs two of them (spin distribution vs.
-// bet payout), not one. Forcing either onto `.rulesFor` would buy uniformity, not clarity. They stay
-// named exports called directly at their sites.
-// Game-specific bet-UI patch (dispatched by patchBetUI): the selection box shows the picked tile's
-// payout for the current stake. Keeps it in step as the player changes the chip amount or picks a tile.
+GAMES.roulette.screen = screenRoulette; // connect to the shared code (see GAMES in core.js)
+// Updates the selection box when the player changes the bet or picks a tile.
+// Roulette has no rulesFor like the card games, because it needs two sets of rules (where the ball
+// lands, and what bets pay) that also depend on the bets.
 GAMES.roulette.patchBet = function(bet){
   const sb=document.getElementById(DOM.rouletteSelBox);
   if(sb) sb.innerHTML=rSelBox(S.rPick, bet);
 };
-// Refresh landed mid-spin: re-arm the ball audio and restart the wheel. If the spin words hadn't
-// resolved yet (refresh during the fetch), re-enter _resolveSpinNumber. It routes through
-// _acquireSpin, which reuses S.rSpinAcq if the round already has one instead of re-fetching, so
-// this can never re-hit the server or flip S.rUnverified a second time for the same round.
+// The page was refreshed during a spin, so start the wheel again. If the result hadn't arrived yet,
+// ask for it again. An answer we already have is reused.
 GAMES.roulette.resume = function(){
   if(S.rPhase!=='spinning') return;
   _initRouletteAudio();
@@ -426,7 +385,7 @@ function screenRouletteRespin(){
   const totalDelta=betPreviews.reduce((s,b)=>s+b.delta,0);
   const wm=winMult();
   const displayDelta=wm>1&&totalDelta>0?totalDelta*wm:totalDelta;
-  const displayCol=col(displayDelta), displaySigned=csign(displayDelta);
+  const displayCol=colFelt(displayDelta), displaySigned=csign(displayDelta);
   const betRows=betPreviews.map(b=>`<div class="irow" style="margin-bottom:4px">
     <span class="ik"><b>${b.label}</b> · Pays ${b.pay}:1</span>
     <span style="font-family:var(--btn-f);font-size:1.2rem;color:${b.color}">${b.signedDelta}</span>
@@ -452,11 +411,8 @@ function screenRouletteRespin(){
 
 function screenRouletteSpinning(){
   const maxBets=rMaxBets();
-  // Show the real "Your Bets" tracker (read-only, no × remove buttons) during the spin so the
-  // player sees exactly what's riding. The box uses the bare .r-bets-zone class (not the
-  // #r-bets-zone id), so the bet-screen's id-scoped width/centering + mobile font-shrink rules
-  // don't reach it; those are re-scoped to this panel via `.panel:has(#rwheel)` in styles.css.
-  // It inherits the inlaid shadow from the class rule.
+  // Show the player's bets during the spin, without the remove buttons. The box uses a class and
+  // not the usual #r-bets-zone id, so the bet screen's sizes don't apply to it.
   return `${hdr('Roulette · Spinning!')}
   <div class="panel">
     <div class="wheel-outer">
@@ -520,7 +476,7 @@ function screenRouletteResult(){
   if(res.skipped){
     return `${hdr('Roulette · Skipped')}
     <div class="panel r-result-panel" style="text-align:center">
-      <div class="r-skip-hl" style="font-size:1.75rem;font-weight:700;color:var(--shadow);margin-bottom:12px">Spin Skipped</div>
+      <div class="r-skip-hl" style="font-size:1.75rem;font-weight:700;color:var(--cream);margin-bottom:12px">Spin Skipped</div>
       <div class="game-manifest" style="text-align:left;margin-bottom:6px">
         <div class="irow"><span class="ik">Final chip total</span><span class="iv">${cfmt(S.chips)}</span></div>
       </div>
@@ -537,8 +493,8 @@ function screenRouletteResult(){
   <div class="panel r-result-panel" style="text-align:center">
     ${rResultNumsHTML()}
     <div class="result-head">
-      <div class="result-hl" style="color:${col(res.delta)}">${res.delta>0?'You Win!':res.delta===0?'Push':'You Lose!'}</div>
-      <div class="result-sub" style="color:${col(res.delta)}">${csign(res.delta)} chips</div>
+      <div class="result-hl" style="color:${colFelt(res.delta)}">${res.delta>0?'You Win!':res.delta===0?'Push':'You Lose!'}</div>
+      <div class="result-sub" style="color:${colFelt(res.delta)}">${csign(res.delta)} chips</div>
     </div>
     <div class="game-manifest" style="text-align:left;margin-bottom:6px">
       ${betRows}
@@ -565,8 +521,7 @@ function pickBet(i){
   // selection only updates the board highlight + chip UI, never re-renders the box. No flicker.
   if(S.rPick===i){
     mutate(() => { S.rPick=null; }); // persist the deselect before patching the board
-    // Deselect: same guarded patch as the select branch below. Falls back to a full render if the
-    // board isn't on screen, instead of silently no-op'ing a bare querySelectorAll.
+    // Clear the selection. If the board isn't on screen, redraw everything.
     patchOrRender(document.querySelector('[data-idx]'), () => {
       document.querySelectorAll('[data-idx]').forEach(b=>b.classList.remove('r-sel'));
       document.querySelectorAll('.r-chip-sel').forEach(c=>c.remove());
@@ -593,9 +548,7 @@ function rBetCls(pick){
   if(d.type==='col2') return d.val==='red'?'rbz-red':'rbz-blk';
   return '';
 }
-// The SELECTION box (top): the tile the player has currently selected and its payout. `pick` is S.rPick
-// (or null), `curBet` the staked chip amount. While a tile is selected and a stake is set, it shows the
-// live winnings for THAT tile at the current stake (updated via patchBetUI as the stake changes).
+// The box showing the selected tile and what it would win with the current bet.
 function rSelBox(pick,curBet){
   if(pick==null)return`<div class="rsb-prompt">Select a tile to bet on</div>`;
   const d=R_BETS[pick];
@@ -632,10 +585,8 @@ function rAddBet(){
   });
   sndChip(betAmt);
 
-  // The board tile, bet readout, chip buttons, bets tracker, sel box, Place Bet and Deal buttons all
-  // update together as one logical "bet placed" repaint: either the whole group is live and every
-  // piece updates, or none of it runs and the patchOrRender-style fallback (full render()) repairs
-  // the screen instead of leaving one piece (e.g. the bets tracker) stale while another updates fine.
+  // Placing a bet changes several parts of the screen. Update them all together, or redraw
+  // everything if one is missing.
   patchGroup({
     boardBtn: document.querySelector(`[data-idx="${prevPick}"]`),
     betVal: DOM.betVal, betsZone: DOM.rouletteBetsZone, selBox: DOM.rouletteSelBox,
@@ -659,11 +610,8 @@ function rAddBet(){
 
   updateChipDisplay();
 }
-// Seeds S.rBets with a fixed list of (pick, bet) pairs, routed through the same debit +
-// rBets bookkeeping rAddBet uses per tile (just without rAddBet's live-DOM patch, since this
-// is meant to run headless before the first render, e.g. dev's jump-to-spin shortcut). Stops
-// early on rMaxBets() or insufficient chips, same guards rAddBet enforces one tile at a time.
-// No txLog: these are dev-seeded bets, not a player decision (see ARCHITECTURE.md transcript rule).
+// Places a list of bets straight away, for the dev menu. Follows the same limits as a player. Not
+// written to the move log because the player didn't choose them.
 function roulettePresetBets(picks, betAmt){
   const maxBets=rMaxBets();
   mutate(() => {
@@ -689,21 +637,15 @@ function rAllIn(){
   debit(S.chips,'roulette-allin');
   rSpin();
 }
-// The active "hot number" pocket boost as {num, boost}, or null, from an explicit modifier
-// accessor. Drives both Hot Zero (pocket 0) and Sweet Sixteen (pocket 16): same shape, one path.
-// `boost` is the likelihood multiplier vs a fair wheel: 10 means the pocket lands 10x as often as
-// its normal 1/37 (see _pickSpin). `mod` is a key-to-value reader (getMod in-page; a preset reader
-// server-side), so the replay engine can build the same bundle without reading page globals.
+// The lucky number and how much likelier it is, or null. Used for Hot Zero (0) and Sweet Sixteen
+// (16). A boost of 10 means 10 times the normal 1 in 37. `mod` looks up a modifier value.
 function _hotFor(mod){
   const n=mod('r_hot_number');
   return n!=null ? {num:n, boost:mod('r_hot_boost')||0} : null;
 }
-// The dynamic color boost (Loaded Colors) for the player's single Red/Black bet, or null, from an
-// explicit (mod, bets). The mod caps the board at one bet, so the boosted color is whichever the
-// player picked. Returns the chosen color's 18 pockets plus the other 19 (the other color + green 0).
-// A non-color single bet (or no bet) returns null, so the wheel spins fair. `pct` is the win
-// likelihood of the chosen color, e.g. 66 means it lands 66% of the time instead of the usual ~48.6%.
-// `bets` are {pick,bet} objects (the locked set); the engine converts its [[pick,amt]] pairs first.
+// Loaded Colors: if the player bet on red or black, that colour wins `pct` percent of the time. Any
+// other bet gets a fair spin, and so does no bet. Returns the numbers of the chosen colour and all
+// the others.
 function _colorBoostFor(mod, bets){
   const pct=mod('r_color_boost');
   if(pct==null) return null;
@@ -718,9 +660,8 @@ function _colorBoostFor(mod, bets){
 // In-page adapter: reads today's globals through getMod.
 function rHotNumber(){ return _hotFor(getMod); }
 
-// Builds the spin-distribution bundle from an explicit (mod, bets, override): the replay-friendly
-// core of spinMods(). Same shape spinFromRandom needs, built without page globals so the Phase-2
-// engine can replay a stored Spin from the day's modifier config plus the transcript's locked bets.
+// Collects today's rules for where the ball lands. Everything is passed in, so the server can use
+// it too.
 function spinModsFor(mod, bets, override){
   return {
     override:   override!=null ? override : null,
@@ -731,18 +672,14 @@ function spinModsFor(mod, bets, override){
   };
 }
 
-// Snapshots the day's spin-distribution Modifiers into the plain bundle spinFromRandom needs. The
-// global reads (getMod / DEAL / the locked bet) live here, not in spinFromRandom, so the server can
-// replay a stored Spin by rebuilding the same bundle from the day's config. See LEADERBOARD-INTEGRITY.md.
+// The same thing, using today's modifier and the bets on the board. See LEADERBOARD-INTEGRITY.md.
 function spinMods(){
   return spinModsFor(getMod, S.rBets, DEAL.rSpinOverride);
 }
 
-// Maps random words (4 uint32s) to the winning pocket(s), honoring the day's modifier distribution.
-// PURE: a function of (words, mods) only. The same inputs always give the same numbers, so the
-// server recomputes the outcome from its stored `spins` row plus the day's rebuilt `mods` bundle.
-// `mods` defaults to a snapshot of today's globals (spinMods) so in-page callers and tests may omit
-// it; the server passes its own. (The 2^32 % 37 modulo bias is ~1e-8 relative: irrelevant.)
+// Turns four random numbers from the server into the winning number. PURE: the same input must
+// always give the same result, because the server repeats this to check the score. `mods` holds the
+// day's rules.
 function spinFromRandom(words, mods = spinMods()){
   if(mods.override!=null)return{n:mods.override,n2:null};
   const w=i=>words[i]>>>0;
@@ -751,17 +688,14 @@ function spinFromRandom(words, mods = spinMods()){
   const hot=mods.hot;
   const cb=mods.colorBoost;
   if(fg&&R_GROUP_INFO[fg]){const ns=[...R_GROUP_INFO[fg].nums];n=ns[w(0)%ns.length];}
-  // Hot number (true Nx): a two-stage draw that keeps the wheel at its normal 37 pockets instead
-  // of diluting it. With probability boost/37 the ball is on the hot pocket, so a boost of 10
-  // lands it at 10/37, exactly 10x the fair 1/37. Otherwise it's an ordinary fair spin over the
-  // other 36 pockets (word1 % 36 mapped to 0-36, skipping the hot one).
+  // Lucky number: first decide whether it hits, with a chance of boost in 37. If not, pick evenly
+  // from the other 36 numbers.
   else if(hot){
     if(w(0)%37<hot.boost)n=hot.num;
     else{const i2=w(1)%36;n=i2<hot.num?i2:i2+1;}
   }
-  // Loaded Colors: the same two-stage shape as Hot Number, but the "hit" set is the player's chosen
-  // color's 18 pockets. With probability pct/100 land uniformly on the chosen color, otherwise land
-  // uniformly on one of the other 19 pockets (the other color + green 0). Chosen color lands exactly pct% of the time.
+  // Loaded Colors: the player's colour wins pct% of the time, with each of its 18 numbers equally
+  // likely. Otherwise pick evenly from the other 19.
   else if(cb){
     n=(w(0)%100<cb.pct)?cb.nums[w(1)%cb.nums.length]:cb.others[w(1)%cb.others.length];
   }
@@ -772,22 +706,17 @@ function spinFromRandom(words, mods = spinMods()){
   return{n,n2};
 }
 
-// SHA-256 hex of the locked bets ([[pick, amount], …] in placement order). It is a commitment to
-// the bets, not a nonce: it's deterministic, derived from the bets themselves. Sent with the spin
-// request and stored server-side, then submit-score recomputes it from the transcript and rejects a
-// mismatch. So fetching the spin words before really betting commits you to the bets you hashed.
+// A fingerprint (SHA-256) of the bets, sent when asking for the spin. The server checks it against
+// the final bets, so nobody can see the result first and then change what they bet on.
 async function _betHash(bets){
   if(!crypto.subtle)return null; // non-secure context (shouldn't happen on https/file)
   const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(bets)));
   return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-// Returns the 4 random words that decide this spin. Production asks the `spin` Edge Function
-// (idempotent per device-day, so a refresh re-fetch gets the same words and a cheater can't
-// re-roll). Dev/test/backlog runs never submit, so they draw locally; a production fetch
-// failure also falls back locally, tagged as unverified (see _acquireSpin, which records that
-// tag). Doesn't touch S itself (only reads it) so callers can retry it freely. The unverified
-// bookkeeping lives one level up, in _acquireSpin, so it only ever happens once.
+// Gets the four random numbers for this spin. The server gives the same answer each time it's
+// asked, so refreshing doesn't get a new spin. Dev, test and archive runs make their own, and so
+// does a real run if the server can't be reached.
 async function _spinWords(bets){
   const local=()=>{
     if(crypto.getRandomValues)return[...crypto.getRandomValues(new Uint32Array(4))];
@@ -809,13 +738,9 @@ async function _spinWords(bets){
   }
 }
 
-// Acquires this spin's randomness exactly once per round and tags how it was obtained, so a
-// refresh mid-fetch (or the resume path re-entering with S.rSpin still null) can never re-hit the
-// server, and rUnverified can never flip after the fact. `S.rSpinAcq` ({words, fromServer,
-// verified}) is the one persisted record of that decision; verified is true only for a real
-// server draw, so it's the derivation point for S.rUnverified (kept as its own field because
-// submission + tests read `rUnverified` directly; see SUPABASE.md/ARCHITECTURE.md).
-// Idempotent: a second call (same round) reuses the stored tag instead of fetching again.
+// Gets the random numbers once per spin and saves them in S.rSpinAcq, so a refresh reuses them.
+// `verified` is only true if they came from the server. Runs with unverified numbers are marked
+// when the score is sent.
 async function _acquireSpin(bets){
   if(S.rSpinAcq)return S.rSpinAcq; // already acquired this round (refresh/resume re-entry): never re-fetch
   const {words,fromServer}=await _spinWords(bets);
@@ -824,26 +749,24 @@ async function _acquireSpin(bets){
   return tagged;
 }
 
-// Fetches the spin words (server or fallback, idempotently tagged) and maps them to the winning
-// number(s).
+// Gets the random numbers and turns them into the winning number (two on Double Ball days).
 async function _resolveSpinNumber(bets){ return spinFromRandom((await _acquireSpin(bets)).words, spinMods()); }
 
 // In-flight lock so a double-tap can't start two word fetches.
 let _rSpinPending=false;
 
-// Locks the bets, logs them to the transcript, fetches the spin randomness, then animates.
-// The bet snapshot is taken before any await so the nonce, the transcript, and the resolution
-// all see the same set; flipping rPhase to 'spinning' immediately locks the bet UI.
+// Locks the bets, writes them to the move log, gets the result and spins. The bets are copied first
+// so they can't change while waiting for the server.
 async function rSpin(){
   if(S.rBets.length===0)return;
   if(_rSpinPending||S.rPhase==='spinning')return;
   _rSpinPending=true;
   const bets=S.rBets.map(b=>[b.pick,b.bet]);
   tx('r','spin',{bets,respin:S.rReSpun});
-  S.rSpin=null;S.rSpin2=null;S.rSpinAcq=null; // fresh round (first spin or the one re-spin): acquire new randomness, don't reuse last round's tag
+  S.rSpin=null;S.rSpin2=null;S.rSpinAcq=null; // new spin, so get new random numbers
   S.rPhase='spinning';
   render();updateChipDisplay();
-  drawStaticWheel();   // paint the wheel face now, so it appears with its gold ring (not after the resolve round-trip)
+  drawStaticWheel();   // show the wheel while waiting for the server
   // Preload the audio now so its duration is available by the time startWheelAnim runs.
   _initRouletteAudio();
   try{
@@ -864,13 +787,9 @@ function drawStaticWheel(){
   cnv.width=size;cnv.height=size;
   drawWheel(cnv,0,[]);
 }
-// Builds the payout-modifier bundle from an explicit (mod, spin2, wm): the replay-friendly core of
-// evalBetMods(). This is the one builder for the bundle _evalBets/resolveRoulette read: every field
-// is always present and explicitly null/false/1 when inactive, so callers never assemble or extend
-// the shape themselves (e.g. by spreading it and tacking on `wm`); they just call the builder with
-// the extra input it needs. `spin2` (Double Ball's second pocket) only carries through when that mod
-// is active; `wm` is the win-doubling multiplier (winMultFor), folded in here so it travels with the
-// rest of the payout rules instead of being appended by each caller.
+// Collects today's rules for what bets pay. Every field is always set, even when it isn't in use.
+//   spin2  Double Ball's second number, ignored on other days
+//   wm     the win multiplier
 function evalBetModsFor(mod, spin2, wm){
   return {
     payoutMult:  mod('r_payout_mult'),
@@ -880,16 +799,12 @@ function evalBetModsFor(mod, spin2, wm){
     wm:          wm!=null ? wm : 1,
   };
 }
-// Snapshots the day's payout Modifiers + the Double Ball second pocket + the live win multiplier into
-// the one plain bundle the pure evaluators need, so the server can replay a spin from stored bets +
-// words. The global reads live here, not in _evalBets/resolveRoulette (same pattern as spinMods).
+// The same thing, using today's modifier and the current spin.
 function evalBetMods(){
   return evalBetModsFor(getMod, S.rSpin2, winMult());
 }
-// Evaluates all placed bets against the spun pocket(s), applying any payout Modifiers, returning
-// enriched bet objects. `mods` defaults to a snapshot of today's globals so in-page callers and
-// tests may omit it; the server passes its own. (Double Ball: a bet wins if either ball lands on
-// it, paying once at normal odds; the edge is coverage, not a bigger payout.)
+// Works out how each bet did. On Double Ball days a bet wins if either ball lands on it, and it
+// pays once.
 function _evalBets(bets, spin, mods = evalBetMods()) {
   const spin2 = mods.spin2;
   return bets.map(b => {
@@ -905,35 +820,23 @@ function _evalBets(bets, spin, mods = evalBetMods()) {
     return {...b, won, delta, pay};
   });
 }
-// Resolves a roulette round: per-bet results plus the win multiplier folded into one signed net
-// delta. (bets, spin, mods = the evalBetModsFor/evalBetMods bundle) returns {betResults, delta,
-// result}. No S, no DOM, no credit; the caller credits stake+delta and records. This is the
-// settlement the engine replays. `mods` defaults to today's live snapshot (same convention as
-// _evalBets) so in-page callers need not build it by hand.
+// The result of the whole round: each bet, the total change in chips, and win, lose or push.
+// Changes nothing. The caller pays out.
 function resolveRoulette(bets, spin, mods = evalBetMods()){
   const betResults = _evalBets(bets, spin, mods);
   let delta = betResults.reduce((s,b) => s + b.delta, 0);
   if (mods.wm>1 && delta>0) delta *= mods.wm;
   return { betResults, delta, result: delta>0?'win':delta<0?'lose':'push' };
 }
-// Settlement ledger for the settled roulette round: the one credit mapping shared by the live settle
-// (_resolveRoulette) and the replay Engine. PURE: returns a single {op,n,reason} entry (applied via
-// applyLedger). The whole stake was debited at placement, so returning stake + delta lands the balance
-// exactly `delta` from break-even in one credit. Built via mkCredit (core.js), which validates the
-// {op,n,reason} shape, so a typo'd reason throws in strict mode.
+// The payout for the round. PURE. The bets were already taken, so this gives back the total bet
+// plus the profit or loss.
 function rouletteAward(stake, delta){ return [mkCredit(stake+delta, 'roulette')]; }
 // Settles all bets: returns stake + profit for winners, with the win multiplier folded into delta.
 function _resolveRoulette(){
-  // Only ever credit a spin once. A duplicate/late rFinish (flaky mobile audio firing both
-  // `onended` and `error`, a bfcache restore, a double-tap, or a refresh race re-running the
-  // resume path) could otherwise call this again and credit the win a second time: an all-in
-  // number win showing 2× the real stack, with the late re-credit landing after the leaderboard
-  // submission. rResult is only ever set by a completed resolve (or a skip), so if it's already
-  // set the round is done. Bail before touching chips.
+  // Only pay a spin once. The sound ending twice, a double tap or a refresh could all get here
+  // again and double the player's winnings.
   if(S.rResult) return;
-  // The whole staked amount was debited at placement, so returning stake + delta lands the balance
-  // exactly `delta` from break-even in one credit, and `delta` is the one number recorded for the
-  // score / server replay.
+  // The bets were taken when they were placed, so give back the total bet plus the profit or loss.
   const {betResults, delta, result} = resolveRoulette(S.rBets, S.rSpin); // mods default to today's live snapshot (includes wm)
   const stake = S.rBets.reduce((s,b) => s + b.bet, 0);
   applyLedger(liveAcct(), rouletteAward(stake, delta));
