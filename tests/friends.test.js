@@ -3,11 +3,12 @@
 // (supabase/friends.sql) can't run here.
 
 function withGroups(codes, fn) {
-  const saved = _ls.getItem('gambdle_groups'), fr = _fr;
+  const saved = _ls.getItem('gambdle_groups'), chart = _ls.getItem('gambdle_chart'), fr = _fr;
   codes === null ? _ls.removeItem('gambdle_groups') : _ls.setItem('gambdle_groups', typeof codes === 'string' ? codes : JSON.stringify(codes));
   try { return fn(); } finally {
     saved === null ? _ls.removeItem('gambdle_groups') : _ls.setItem('gambdle_groups', saved);
-    _fr = fr; _friendChart = null;
+    chart === null ? _ls.removeItem('gambdle_chart') : _ls.setItem('gambdle_chart', chart);
+    _fr = fr;
   }
 }
 const _member = (symbol, today, extra = {}) => ({ symbol, today, done: today != null, me: false, week: 0, streak: 0, ...extra });
@@ -60,10 +61,24 @@ describe('Friends: window', () => {
 });
 
 describe('Friends: results chart', () => {
-  it('is on for anyone in a group, and never on archive days', () => {
-    withGroups(null, () => assert(!_friendChartOn(), 'no group'));
+  it('shows everyone at first, then remembers the last choice', () => {
+    const real = fetchScoreDistribution;
+    fetchScoreDistribution = () => {};
+    try {
+      withGroups(['K7QX2M'], () => {
+        _ls.removeItem('gambdle_chart');
+        assert(!_friendChartOn(), 'everyone by default, even in a group');
+        toggleFriendChart();
+        assert(_friendChartOn(), 'switched to friends'); assertEqual(_ls.getItem('gambdle_chart'), 'friends', 'saved');
+        toggleFriendChart();
+        assert(!_friendChartOn(), 'and back'); assertEqual(_ls.getItem('gambdle_chart'), 'everyone', 'saved');
+      });
+    } finally { fetchScoreDistribution = real; }
+  });
+  it('needs a group, and never shows on archive days', () => {
+    withGroups(null, () => { _ls.setItem('gambdle_chart', 'friends'); assert(!_friendChartOn(), 'no group'); });
     withGroups(['K7QX2M'], () => {
-      assert(_friendChartOn(), 'in a group');
+      _ls.setItem('gambdle_chart', 'friends');
       const saved = _backlogSeed;
       _setBacklogSeedForTest(20260801);
       try { assert(!_friendChartOn(), 'archive day'); } finally { _setBacklogSeedForTest(saved); }

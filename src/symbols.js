@@ -1,9 +1,41 @@
 // ─── FRIEND SYMBOLS ─────────────────────────────────────────────────────────
 // The pictures players pick instead of a name in a friend group. Drawn for the game on a 32 by 32
-// grid with a dark outline, so they read at any size. The key is what the server stores, so never
-// rename one. A new symbol also has to be added to the list in supabase/friends.sql.
+// grid. The key is what the server stores, so never rename one. A new symbol also has to be added to
+// the list in supabase/friends.sql.
 
+// ─── SHADING ────────────────────────────────────────────────────────────────
+// Pictures here and in icons.js are drawn with flat colours and a black SYMBOL_LINE. finishArt() then
+// gives them the soft Windows XP look: each shape is shaded from light to dark, and its outline
+// becomes a thin, darker version of its own colour.
 const SYMBOL_LINE = 'stroke="#1a1814" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"';
+
+// Moves a colour towards white (k above 0) or black (k below 0).
+function _tint(hex, k) {
+  const to = k > 0 ? 255 : 0;
+  return '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - Math.abs(k)) + to * Math.abs(k)).toString(16).padStart(2, '0')).join('');
+}
+const _shades = new Set();
+function finishArt(art) {
+  return art
+    // a shape with an outline
+    .replaceAll(SYMBOL_LINE, '@line')
+    .replace(/@line([^>]*?)fill="(#[0-9a-f]{6})"/g, (_, rest, c) => {
+      _shades.add(c);
+      return `stroke="${_tint(c, -0.55)}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"${rest}fill="url(#sh${c.slice(1)})"`;
+    })
+    .replaceAll('@line', SYMBOL_LINE.replace('1.8', '1.2'))
+    // a thick line drawn over a black one: thin the black edge and tint it to match
+    .replace(/stroke="#1a1814" stroke-width="([\d.]+)"([^>]*\/>\s*<(?:path|circle)[^>]*?stroke="(#[0-9a-f]{6})" stroke-width="([\d.]+)")/g,
+      (all, w, rest, c, inner) => +w > +inner ? `stroke="${_tint(c, -0.55)}" stroke-width="${+inner + 1.8}"${rest}` : all);
+}
+// The shading itself, once per colour, in a hidden SVG the pictures refer to.
+function addArtShading() {
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${[..._shades].map(c =>
+    `<linearGradient id="sh${c.slice(1)}" x2="0.25" y2="1"><stop stop-color="${_tint(c, 0.3)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${_tint(c, -0.22)}"/></linearGradient>`).join('')}
+    <linearGradient id="chip-edge" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+    <linearGradient id="chip-ring" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".55"/><stop offset=".55" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".25"/></linearGradient>
+    <radialGradient id="chip-dome" cy=".22" r=".85"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs></svg>`);
+}
 
 const SYMBOLS = {
   spade:     { name: 'Spade',      art: `<path ${SYMBOL_LINE} fill="#35322b" d="M16 3C13 8 4 12.5 4 19.2c0 3.6 2.6 6 5.7 6 2 0 3.6-.9 4.6-2.4-.2 2.6-1.2 4.4-3.3 5.9h10c-2.1-1.5-3.1-3.3-3.3-5.9 1 1.5 2.6 2.4 4.6 2.4 3.1 0 5.7-2.4 5.7-6C28 12.5 19 8 16 3z"/><path fill="none" stroke="#8d8778" stroke-width="1.6" stroke-linecap="round" d="M8 18c.6-2 2.3-3.8 4.3-5.5"/>` },
@@ -27,6 +59,8 @@ const SYMBOLS = {
   skull:     { name: 'Skull',      art: `<path ${SYMBOL_LINE} fill="#f6efda" d="M16 3.5C9 3.5 4.5 8 4.5 14c0 3.8 1.7 6.3 4.5 8v4.5c0 1.2.8 2 2 2h9c1.2 0 2-.8 2-2V22c3.3-1.7 5.5-4.2 5.5-8 0-6-4.5-10.5-11.5-10.5z"/><circle cx="11.3" cy="15" r="3.2" fill="#1a1814"/><circle cx="20.7" cy="15" r="3.2" fill="#1a1814"/><path fill="#1a1814" d="M16 18.5l1.8 3h-3.6z"/><path ${SYMBOL_LINE} d="M13 25v3M16 25v3M19 25v3" fill="none"/>` },
   hat:       { name: 'Top Hat',    art: `<path ${SYMBOL_LINE} fill="#35322b" d="M9 5.5c4-1.5 10-1.5 14 0L22 23H10z"/><path fill="#c6291f" d="M9.7 17.5h12.6l-.3 4.5H10z"/><ellipse ${SYMBOL_LINE} cx="16" cy="24" rx="13" ry="3.6" fill="#35322b"/><path fill="#c6291f" d="M10 21.8c3.5 1.3 8.5 1.3 12 0l.1-2H9.9z"/><path fill="none" stroke="#8d8778" stroke-width="1.6" stroke-linecap="round" d="M12 8.5l.4 6"/>` },
 };
+
+for (const k in SYMBOLS) SYMBOLS[k].art = finishArt(SYMBOLS[k].art);
 
 // The SVG for a symbol. Size it with CSS (.sym). Unknown keys give an empty box, so a newer symbol
 // can't break an old page.

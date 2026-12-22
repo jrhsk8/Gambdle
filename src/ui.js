@@ -69,11 +69,13 @@ function renderCards(cards, sz, animFrom=ANIM_NONE, interval=0, base=0, ex='') {
   }).join('');
 }
 
-// A betting chip: flat face, darker edge, square marks and a dashed ring. The colours come from the
-// .ch-10 to .ch-1000 rules in styles.css.
-const CHIP_FACE='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="var(--c-edge)"/><circle cx="32" cy="32" r="28.5" fill="var(--c-face)"/><g fill="var(--c-mark)">'
-  +[0,45,90,135,180,225,270,315].map(a=>`<path d="M28.2 1.2a31 31 0 0 1 7.6 0l-.7 6.5h-6.2z" transform="rotate(${a} 32 32)"/>`).join('')
-  +'</g><circle cx="32" cy="32" r="21" fill="none" stroke="var(--c-mark)" stroke-width="1.4" stroke-dasharray="3 2.5" opacity=".8"/></svg>';
+// A betting chip: coloured edge with six pairs of stripes, a pressed-in ring, then a smooth face for the
+// number, lit from above. The colours come from the .ch-10 to .ch-1000 rules in styles.css, and the
+// shading (chip-…) from addArtShading() in symbols.js.
+const CHIP_FACE='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31.5" fill="#14120e"/><circle cx="32" cy="32" r="30.6" fill="var(--c-face)"/>'
+  +[0,60,120,180,240,300].map(a=>`<g transform="rotate(${a} 32 32)"><path fill="var(--c-mark)" d="M26.16 1.96A30.6 30.6 0 0 1 32 1.4L32 8.5A23.5 23.5 0 0 0 27.52 8.93z"/><path fill="var(--c-stripe)" d="M32 1.4A30.6 30.6 0 0 1 37.84 1.96L36.48 8.93A23.5 23.5 0 0 0 32 8.5z"/></g>`).join('')
+  +'<circle cx="32" cy="32" r="30.6" fill="url(#chip-edge)"/><circle cx="32" cy="32" r="24" fill="url(#chip-ring)"/><circle cx="32" cy="32" r="21.8" fill="var(--c-face)"/>'
+  +'<circle cx="32" cy="32" r="21.8" fill="url(#chip-dome)"/><circle cx="32" cy="32" r="21.4" fill="none" stroke="#fff" stroke-width=".7" opacity=".28"/></svg>';
 // betAmtHTML (optional) overrides the contents of the bet-amount box; when omitted it shows the
 // default "Bet <value>" readout (#bv). UTH passes its Ante+Blind+total summary here instead.
 function chipSel(maxC,curBet,denoms,extraBtn='',betAmtHTML){

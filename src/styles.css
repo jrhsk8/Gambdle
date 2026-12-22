@@ -516,7 +516,8 @@ body.theme-green .tb-btn:not(.close)  { background: linear-gradient(135deg, #6bc
 .card.md .csuit { font-size: 2.8rem; }
 .card.sm .csuit { font-size: 2.2rem; }
 /* Inline SVG icons (see src/icons.js). Sized in em. */
-.ic { width: 1.3em; height: 1.3em; vertical-align: 0.1em; margin: -0.4em 0; flex: 0 0 auto; } /* the margin stops icons making lines taller */
+.ic { width: 1.25em; height: 1.25em; vertical-align: 0.12em; margin: -0.4em 0; flex: 0 0 auto; } /* the margin stops icons making lines taller */
+.chip-badge .ic { width: 1.05em; height: 1.05em; vertical-align: 0.22em; } /* has to fit the box */
 /* Diamonds are narrower than the other suits in most fonts, so make them a bit bigger to match. */
 .card.suit-d .csuit { transform: scale(1.12); }
 .card.suit-d .ct-s  { transform: scale(1.1); }
@@ -535,21 +536,25 @@ body.four-color .card.suit-c .csuit { color: #1a7a3a; }
 body.four-color .sym-d { color: #1a6fcc; }
 body.four-color .sym-c { color: #1a7a3a; }
 
-/* Card back: a cream edge, a coloured panel with a fine line inside it, and one big spade. Each unlock
-   changes the colour, and Whale Back swaps the spade for a whale. Sizes are in % so it fits any card. */
+/* Card back: a cream edge, a coloured panel with a faint line inside it, and one big spade. Each unlock
+   changes the colour, and Whale Back swaps the spade for a whale. The edges are
+   in pixels so they stay fine on big cards. */
 .card.back {
-  --back: #972a20; --back-size: 51%;
+  --back: #972a20; --back-size: 46%;
   --back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='%23fbf5dc' d='M5 0C3.7 2.2.5 3.6.5 6.3c0 1.6 1.1 2.5 2.3 2.5.7 0 1.2-.2 1.6-.7-.1 1-.5 1.5-1.1 1.9h3.4c-.6-.4-1-.9-1.1-1.9.4.5.9.7 1.6.7 1.2 0 2.3-.9 2.3-2.5C9.5 3.6 6.3 2.2 5 0z'/%3E%3C/svg%3E");
 }
 body.cardback-orange .card.back { --back: #c95c14; } /* unlocked at 1,500 */
 body.cardback-gold .card.back { --back: #c08a22; }   /* unlocked at 10,000 */
 body.cardback-whale .card.back {                     /* unlocked at 5,000. The whale from symbols.js */
   --back: #1c5798; --back-size: 60%;
-  --back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%231a1814' stroke-width='4' stroke-linecap='round' d='M12 9.5V6M12 6C11 4 9 3.5 7.5 4.5M12 6c1-2 3-2.5 4.5-1.5'/%3E%3Cpath fill='none' stroke='%237cc4f0' stroke-width='1.8' stroke-linecap='round' d='M12 9.5V6M12 6C11 4 9 3.5 7.5 4.5M12 6c1-2 3-2.5 4.5-1.5'/%3E%3Cpath stroke='%231a1814' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round' fill='%233f86c9' d='M3 18.5C3 13.5 7 11 12.5 11c6 0 8 4.5 11.3 4.5 1.2 0 1.7-.8 1.7-2-2.3-.3-3.5-2-3.5-4 2 0 3.7.8 4.5 2.3.8-1.5 2-2.3 4-2.3 0 2.5-1 4-2.7 4.5C28.5 21 24 27 14.5 27 7 27 3 23.5 3 18.5z'/%3E%3Cpath fill='%23d6ebfa' d='M4.2 21c5 1 11 .8 15.3 3.7-1.5.9-3.2 1.3-5 1.3-5.7 0-9.3-2.1-10.3-5z'/%3E%3Ccircle cx='8.3' cy='17.3' r='1.4' fill='%231a1814'/%3E%3C/svg%3E");
+  --back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='sh3f86c9' x2='0.25' y2='1'%3E%3Cstop stop-color='%2379aad9'/%3E%3Cstop offset='.45' stop-color='%233f86c9'/%3E%3Cstop offset='1' stop-color='%2331699d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='none' stroke='%2338586c' stroke-width='3.6' stroke-linecap='round' d='M12 9.5V6M12 6C11 4 9 3.5 7.5 4.5M12 6c1-2 3-2.5 4.5-1.5'/%3E%3Cpath fill='none' stroke='%237cc4f0' stroke-width='1.8' stroke-linecap='round' d='M12 9.5V6M12 6C11 4 9 3.5 7.5 4.5M12 6c1-2 3-2.5 4.5-1.5'/%3E%3Cpath stroke='%231c3c5a' stroke-width='1.1' stroke-linejoin='round' stroke-linecap='round' fill='url(%23sh3f86c9)' d='M3 18.5C3 13.5 7 11 12.5 11c6 0 8 4.5 11.3 4.5 1.2 0 1.7-.8 1.7-2-2.3-.3-3.5-2-3.5-4 2 0 3.7.8 4.5 2.3.8-1.5 2-2.3 4-2.3 0 2.5-1 4-2.7 4.5C28.5 21 24 27 14.5 27 7 27 3 23.5 3 18.5z'/%3E%3Cpath fill='%23d6ebfa' d='M4.2 21c5 1 11 .8 15.3 3.7-1.5.9-3.2 1.3-5 1.3-5.7 0-9.3-2.1-10.3-5z'/%3E%3Ccircle cx='8.3' cy='17.3' r='1.4' fill='%231a1814'/%3E%3C/svg%3E");
 }
-.card.back::before { content: ''; position: absolute; inset: 4.8% 6.8%; background: var(--back); border-radius: 2px; }
+.card.back::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.10), transparent 45%, rgba(0,0,0,0.14)), var(--back);
+}
 .card.back::after {
-  content: ''; position: absolute; inset: 8.5% 11.9%; border: 1px solid var(--card); border-radius: 1px;
+  content: ''; position: absolute; inset: 7px; border: 1px solid rgba(251,245,220,0.5); border-radius: 1px;
   background: var(--back-mark) center / var(--back-size) no-repeat;
 }
 /* Maroon felt (unlockable at 2500+ PB) */
@@ -754,11 +759,11 @@ body.deck-emoji .ct-r[data-r="K"]::after  { content: '🇰'; }
 /* Chip row never wraps: chips that don't fit shrink via flex-shrink rather than
    spilling onto a second row. Mobile re-asserts nowrap with tighter gap below. */
 .chip-row { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; flex-wrap: nowrap; }
-/* The picture is CHIP_FACE in ui.js. These set its three colours: face, edge and marks. */
+/* The picture is CHIP_FACE in ui.js. These set its three colours: face, and the light and dark stripe. */
 .chbtn {
   position: relative; width: 60px; height: 60px; padding: 0;
   border: 0; border-radius: 50%; background: none; cursor: pointer;
-  box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+  box-shadow: 0 3px 0 rgba(0,0,0,0.5), 0 5px 11px rgba(0,0,0,0.35);
   --c-mark: #fffaf0; color: #fff;
 }
 .chbtn > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -766,22 +771,25 @@ body.deck-emoji .ct-r[data-r="K"]::after  { content: '🇰'; }
   position: relative;
   display: flex; align-items: center; justify-content: center;
   width: 100%; height: 100%;
-  font-family: var(--btn-f); font-size: 1.2rem; font-weight: 700;
+  font-family: var(--title-f); font-size: 1.2rem; font-weight: 700; /* Tahoma turns blocky at some of these sizes */
+  text-shadow: 0 1px 2px rgba(0,0,0,0.65);
 }
 .chbtn:hover:not(:disabled) { filter: brightness(1.1); }
 .chbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
 .chbtn:disabled { opacity: 0.38; filter: grayscale(1); box-shadow: none; cursor: not-allowed; }
 /* Longer numbers shrink to stay inside the ring. */
-:is(.ch-100, .ch-250, .ch-500) > span { transform: scale(0.88); }
-.ch-1000 > span { transform: scale(0.72); }
+.chbtn > span { transform: scale(1.15); }
+:is(.ch-100, .ch-250, .ch-500) > span { transform: scale(1.02); }
+.ch-1000 > span { transform: scale(0.84); }
 
-.ch-10   { --c-face: #c9c5ba; --c-edge: #9a968a; --c-mark: #ffffff; color: var(--ink); }
-.ch-25   { --c-face: #c0282f; --c-edge: #8a151b; }
-.ch-50   { --c-face: #1f7f49; --c-edge: #0f5730; }
-.ch-100  { --c-face: #33302a; --c-edge: #14120e; }
-.ch-250  { --c-face: #2a6cb8; --c-edge: #174a87; }
-.ch-500  { --c-face: #cf7420; --c-edge: #974d0c; }
-.ch-1000 { --c-face: #6a35b0; --c-edge: #451d7c; }
+.ch-10   { --c-face: #bdbab2; --c-stripe: #45423b; color: var(--ink); }
+.ch-25   { --c-face: #b52030; --c-stripe: #1a60ae; }
+.ch-50   { --c-face: #0f7239; --c-stripe: #dfb95e; }
+.ch-100  { --c-face: #2a2824; --c-stripe: #b52030; }
+.ch-250  { --c-face: #1d64b4; --c-stripe: #b52030; }
+.ch-500  { --c-face: #c46c1b; --c-stripe: #1a60ae; }
+.ch-1000 { --c-face: #5a2ba6; --c-stripe: #dfb95e; }
+.ch-10 > span { text-shadow: 0 1px 0 rgba(255,255,255,0.55); }
 
 /* Clear, the bet box and All In in one row. The box keeps its width and the two buttons fill the
    rest. If the panel is too narrow, the buttons go below the box. */
@@ -1153,7 +1161,7 @@ body.deck-emoji .ct-r[data-r="K"]::after  { content: '🇰'; }
 .dist-bar.you .dist-lbl { font-weight: 700; color: var(--gold-hi); }
 
 /* The button beside the chart title that swaps between everyone and friends, and the friends chart. */
-.dist-head { position: relative; }
+.dist-head { position: relative; width: 100%; max-width: 620px; margin: 0 auto; } /* as wide as the chart */
 @media (max-width: 480px) { .style-classic #dist-title { letter-spacing: 0; padding-right: 60px; } } /* room for the button */
 .dist-swap {
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; z-index: 2;
@@ -1668,6 +1676,7 @@ body.deck-emoji .ct-r[data-r="K"]::after  { content: '🇰'; }
      narrowest phone. */
   .chip-row { flex-wrap: nowrap; gap: 5px; }
   .chbtn { width: 44px; height: 44px; }
+  body:not(.style-classic) .chbtn > span { font-size: 0.92rem; }
   /* Clear, bet box and All In stay on one row on phones too. The box gives up width first, so on
      phones it isn't as wide as the box on other screens. */
   .bet-row { gap: 6px; flex-wrap: nowrap; max-width: none; }

@@ -56,7 +56,7 @@ const MANIFEST = {
     'TUTORIAL_OFF_NOTE', 'TUTORIAL_TIPS', 'WHATS_NEW', 'buildShareText', 'STATUS_PHASE_HINT',
   ],
   'icons.js': ['icon'],
-  'symbols.js': ['SYMBOLS', 'SYMBOL_LINE', 'symbolHTML'],
+  'symbols.js': ['SYMBOLS', 'SYMBOL_LINE', 'finishArt', 'addArtShading', 'symbolHTML'],
   'friends.js': ['_friendChartOn', 'openInviteLink', 'showFriendChart', 'showFriends', 'toggleFriendChart'],
   'ladder.js': [
     'LADDER_MULTS', 'ladCall', 'ladCallCorrect', 'ladCashOut', 'ladderAward', 'ladderMode', 'ladMaxStake',

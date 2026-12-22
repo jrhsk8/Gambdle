@@ -196,14 +196,13 @@ function openInviteLink() {
 }
 
 // ─── FRIENDS CHART ON THE RESULTS SCREEN ────────────────────────────────────
-// Takes the place of the score chart for anyone in a group. The button beside the title swaps them.
-
-let _friendChart = null; // null follows the default: on for anyone in a group
-const _friendChartOn = () => !_backlogSeed && myGroups().length > 0 && _friendChart !== false;
+// The score chart shows everyone at first. The button beside its title swaps to friends and back, and
+// the last choice is remembered for next time.
+const _friendChartOn = () => !_backlogSeed && myGroups().length > 0 && _ls.getItem('gambdle_chart') === 'friends';
 
 function toggleFriendChart() {
   if (!myGroups().length) { showFriends(); return; }
-  _friendChart = !_friendChartOn();
+  _ls.setItem('gambdle_chart', _friendChartOn() ? 'everyone' : 'friends');
   fetchScoreDistribution();
 }
 

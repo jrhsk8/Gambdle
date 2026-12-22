@@ -1,6 +1,6 @@
 // ─── ICONS ──────────────────────────────────────────────────────────────────
-// Small coloured pictures, drawn for the game on a 32 by 32 grid with the same dark outline as the
-// friend symbols. They follow the size of the text around them. A name that isn't here falls back to
+// Small coloured pictures, drawn for the game on a 32 by 32 grid and shaded like the friend
+// symbols (see finishArt in symbols.js). They follow the size of the text around them. A name that isn't here falls back to
 // a friend symbol (star, flame, skull, coins, crown, diamond, chip, dice), so load symbols.js first.
 const ICONS = {
   cards: `<rect ${SYMBOL_LINE} x="4" y="7" width="14" height="19" rx="2" fill="#c6291f" transform="rotate(-10 11 16)"/><rect ${SYMBOL_LINE} x="12" y="6.5" width="15" height="20" rx="2" fill="#fffaf0" transform="rotate(8 19 16)"/><path fill="#1a1814" transform="rotate(8 19 16)" d="M19.5 11.5c-1.3 2.2-4.2 3.5-4.2 6 0 1.5 1.1 2.4 2.3 2.4.6 0 1.1-.2 1.5-.6-.1 1-.5 1.7-1.2 2.3h3.2c-.7-.6-1.1-1.3-1.2-2.3.4.4.9.6 1.5.6 1.2 0 2.3-.9 2.3-2.4 0-2.5-2.9-3.8-4.2-6z"/>`,
@@ -25,6 +25,9 @@ const ICONS = {
   'x-circle': `<circle ${SYMBOL_LINE} cx="16" cy="16" r="12.5" fill="#d5332b"/><path fill="none" stroke="#fffaf0" stroke-width="3.6" stroke-linecap="round" d="M11.5 11.5l9 9M20.5 11.5l-9 9"/>`,
   sad: `<circle ${SYMBOL_LINE} cx="16" cy="16" r="12.5" fill="#ffd23c"/><circle cx="11.5" cy="13.5" r="1.8" fill="#1a1814"/><circle cx="20.5" cy="13.5" r="1.8" fill="#1a1814"/><path fill="none" stroke="#1a1814" stroke-width="2" stroke-linecap="round" d="M10.5 22.5c2.5-3.5 8.5-3.5 11 0"/><path fill="#4a9be8" stroke="#1a1814" stroke-width="1.2" d="M22.5 16c1.8 2.4 2.7 3.7 2.7 5a2.7 2.7 0 0 1-5.4 0c0-1.3.9-2.6 2.7-5z"/>`,
 };
+
+for (const k in ICONS) ICONS[k] = finishArt(ICONS[k]);
+addArtShading();
 
 function icon(name, { cls = '' } = {}) {
   const art = ICONS[name] || (SYMBOLS[name] || {}).art;

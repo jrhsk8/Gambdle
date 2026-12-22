@@ -311,7 +311,7 @@ function _showHistoryChart(el) {
 // Loads the score chart. If the request fails, or fewer than 10 people have played, it shows the
 // player's own past days. If the server returns an error or nothing, the chart is hidden. This must
 // stay a `function` so other files can find it by name.
-// Players in a friend group see their friends first (friends.js). `sent` is today's score on its way
+// Shows everyone, or friends if that was picked last time (friends.js). `sent` is today's score on its way
 // to the server, if there is one.
 async function fetchScoreDistribution(sent) {
   const title = document.getElementById('dist-title'), swap = document.getElementById('dist-swap');
