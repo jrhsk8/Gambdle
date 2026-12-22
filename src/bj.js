@@ -352,14 +352,14 @@ function bjRevealDealer(){
 // ─── BLACKJACK RESULTS ──────────────────────────────────────────────────────
 // Works out who won a hand and by how much. PURE: changes nothing outside itself. The bet was
 // already taken at the deal, so `delta` is the profit or loss and the caller pays out.
-//   wm      win multiplier
+//   wm      win multiplier. Can be a fraction on Lucky suit days, so wins are rounded.
 //   bjMult  what a blackjack pays (normally 1.5)
 //   ddm     extra multiplier for a won double
 function resolveBJHand({pv, pBJ, dv, dBJ, bet, wm, bjMult, ddm}){
   if(pBJ&&dBJ)     return {result:'push',      delta:0};
   if(pBJ)          return {result:'blackjack', delta:Math.floor(bet*bjMult*wm)};
   if(pv>21)        return {result:'bust',      delta:-bet};
-  if(dv>21||pv>dv) return {result:'win',       delta:bet*wm*ddm};
+  if(dv>21||pv>dv) return {result:'win',       delta:Math.round(bet*wm*ddm)};
   if(pv===dv)      return {result:'push',      delta:0};
   return {result:'lose', delta:-bet};
 }
@@ -367,7 +367,7 @@ function resolveBJHand({pv, pBJ, dv, dBJ, bet, wm, bjMult, ddm}){
 // blackjack branch; `spm` is the wild-split winning multiplier.
 function resolveBJSplitHand({pv, dv, bet, wm, ddm, spm}){
   if(pv>21)        return {result:'bust', delta:-bet};
-  if(dv>21||pv>dv) return {result:'win',  delta:bet*wm*ddm*spm};
+  if(dv>21||pv>dv) return {result:'win',  delta:Math.round(bet*wm*ddm*spm)};
   if(pv===dv)      return {result:'push', delta:0};
   return {result:'lose', delta:-bet};
 }
@@ -482,7 +482,7 @@ function bjResolve(dealerDrawn=false){
     const handResults=S.bjSplitHands.map((hand,i)=>{
       const bet=S.bjSplitBets[i];
       const ddm=R.doubleBonus&&S.bjSplitDoubled[i]?2:1; // double-down profit multiplier
-      const {result,delta}=resolveBJSplitHand({pv:hVal(hand),dv,bet,wm,ddm,spm});
+      const {result,delta}=resolveBJSplitHand({pv:hVal(hand),dv,bet,wm:wm*suitBoostFor(getMod,hand),ddm,spm});
       applyLedger(acct,bjAwardSplit(result,bet,delta));
       totalDelta+=delta;return{result,delta,bet};
     });
@@ -492,12 +492,12 @@ function bjResolve(dealerDrawn=false){
   }else{
     const bjMult = R.payout;
     const ddm=R.doubleBonus&&S.bjDoubled?2:1; // double-down profit multiplier
-    const {result,delta}=resolveBJHand({pv:hVal(S.bjPlayer),pBJ:isBJ(S.bjPlayer),dv,dBJ,bet:S.bjBet,wm,bjMult,ddm});
+    const {result,delta}=resolveBJHand({pv:hVal(S.bjPlayer),pBJ:isBJ(S.bjPlayer),dv,dBJ,bet:S.bjBet,wm:wm*suitBoostFor(getMod,S.bjPlayer),bjMult,ddm});
     applyLedger(acct,bjAward(result,S.bjBet,delta));
     S.bjResult={result,delta};
     S.bjHistory.push(mkOutcome('bj',delta,result,{bet:S.bjBet,player:[...S.bjPlayer],dealer:[...S.bjDealer]}));
   }
-  S.bjHand++;S.bjPhase='result';navRender(); // crossfade play → result panel
+  S.bjHand++;catchBust('bj',S.bjHand);S.bjPhase='result';navRender(); // crossfade play → result panel
   updateChipDisplay();
   const {result:_bjr,delta:_bjd}=S.bjResult;
   if(S.bjSplit?_bjd>0:_bjr==='win')setTimeout(sndBigWin,400);
@@ -642,7 +642,7 @@ function screenBJ(){
             </div>
           </div>
           ${chipSel(maxBet(),S.bjBet)}
-          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="bjDeal()" ${S.bjBet===0?'disabled':''}>Deal ${icon('shuffle',{cls:'btn-icon-gap'})}</button>`;})()}
+          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="bjDeal()" ${S.bjBet===0?'disabled':''}>Deal ${icon('cards',{cls:'btn-icon-gap'})}</button>`;})()}
     </div>`;
   }
   if(ph==='pick'){
@@ -741,7 +741,7 @@ function screenBJ(){
     return `${hdr('Blackjack · Split Result')}
     ${_resultPanel(
       gameDots(S.bjHistory,S.bjHand,S.bjPhase), splitNet,
-      splitNet>0?'You Win!':splitNet<0?'You Lose!':'Push',
+      splitNet>0?'You Win!':splitNet<0?'You Lose!':'Push', netNote('bj',S.bjHand),
       `<div class="bj-sr-dealer">
         <div class="sec sec-sm">Dealer</div>
         <div class="hand" style="justify-content:center">${renderCards(S.bjDealer,'sm',S.bjDealerAnimFrom,0.75,0.15)}</div>
@@ -751,7 +751,7 @@ function screenBJ(){
       <div class="bj-sr-hands" style="display:flex;flex-wrap:${S.bjSplitHands.length===4?'wrap':'nowrap'};justify-content:space-evenly;gap:8px;margin-bottom:14px">
         ${S.bjSplitHands.map((hand,i)=>{const r=S.bjSplitResults[i];const hv=hVal(hand);return`<div style="text-align:center;${S.bjSplitHands.length===4?'flex:0 0 calc(50% - 8px);min-width:0':'flex:1'}">
           <div class="sec" style="font-size:1rem">Hand ${i+1}: <span style="color:${colFelt(r.delta)}">${RES_LBL2[r.result]||r.result}</span></div>
-          <div style="font-size:1rem;color:${colFelt(r.delta)};margin-bottom:4px">${csign(r.delta)}</div>
+          <div style="font-size:1rem;color:${colFelt(r.delta)};margin-bottom:4px">${csign(r.delta)}${suitNote(r.delta,hand)}</div>
           <div class="hand hand-fan" style="justify-content:center">${renderCards(hand,'sm')}</div>
           ${_handValDiv(hv,'font-size:1.4rem')}
         </div>`;}).join('')}
@@ -764,13 +764,13 @@ function screenBJ(){
   const RES_LBL={win:'You Win!',blackjack:'Blackjack!',push:'Push',bust:'You Bust!',lose:'You Lose!'};
   // Name the loss for what it is when the dealer turned over a natural blackjack (the casino peek),
   // so the player understands why the hand ended before they could act.
-  const headline = res.result === 'blackjack' && bjMult === 2 ? `Mega Blackjack! ${icon('diamond',{fill:true})}`
+  const headline = res.result === 'blackjack' && bjMult === 2 ? `Mega Blackjack! ${icon('diamond')}`
     : res.result === 'lose' && isBJ(S.bjDealer) ? 'Dealer Blackjack'
     : RES_LBL[res.result];
   return `${hdr('Blackjack · Result')}
   ${_resultPanel(
     gameDots(S.bjHistory, S.bjHand, S.bjPhase), res.delta,
-    headline,
+    headline, suitNote(res.delta,S.bjPlayer)+netNote('bj',S.bjHand),
     `<div style="display:flex;flex-direction:column;gap:16px;align-items:center;margin-bottom:14px">
       ${renderBJResultDealer(dv, 0)}
       <div class="gold-divider"></div>

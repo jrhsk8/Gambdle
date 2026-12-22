@@ -23,6 +23,7 @@ render();
 initWindowDrag();
 _resumeAfterRefresh();
 _maybeShowWelcomePopup();
+if (!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__)) openInviteLink();
 // Send device info, except in tests, which must not touch the real server.
 if (!(typeof window !== 'undefined' && window.__GAMBDLE_TEST__)) _submitClient();
 // Refills a wiped local streak history from this device's submitted scores (flow.js). Same test gate.

@@ -10,7 +10,7 @@
 // tests. 'pk' is 5 Card Poker, 'r' is roulette and 'lad' is the Ladder.
 const ROUND_DETAIL_KEYS = {
   bj:  ['bet', 'player', 'dealer'],
-  uth: ['ante', 'blind', 'play', 'playMult', 'anteDelta', 'blindDelta', 'playDelta', 'playerBest', 'dealerBest', 'dealerQualifies'],
+  uth: ['ante', 'blind', 'play', 'playMult', 'anteDelta', 'blindDelta', 'playDelta', 'playerBest', 'dealerBest', 'dealerQualifies', 'hole'],
   pk:  ['bet', 'pts'],
   r:   ['bets', 'skipped'],
   lad: ['rung', 'free'],
@@ -44,8 +44,8 @@ function settledOutcomes(){ return [...gameHistory(GAME1), ...gameHistory(GAME2)
 // Adds up the score from the saved results, so an edited or old save can't raise it. Returns NaN if
 // the history is damaged, and callers then keep the saved total.
 // Yesterday's loan is taken off (S.debtApplied) and today's loan is added. Declining a loan also
-// sets borrowUsed, but leaves borrowAmount at 0, so nothing is added.
-function recalcChips(){ return START_CHIPS - (S.debtApplied || 0) + (S.borrowUsed ? S.borrowAmount : 0) + settledOutcomes().reduce((a,r)=>a+(Number.isFinite(r.delta)?r.delta:0),0); }
+// sets borrowUsed, but leaves borrowAmount at 0, so nothing is added. The Safety Net payout is added too.
+function recalcChips(){ return START_CHIPS - (S.debtApplied || 0) + (S.borrowUsed ? S.borrowAmount : 0) + (S.safetyNet?.amt || 0) + settledOutcomes().reduce((a,r)=>a+(Number.isFinite(r.delta)?r.delta:0),0); }
 // Updates saves from before v1.42 to the current format. Scores don't change. Safe to run twice.
 function _normalizeRounds(){
   [['bj', S.bjHistory], ['uth', S.uthHistory], ['pk', S.pkHistory]].forEach(([g, arr]) => {

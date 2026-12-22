@@ -325,3 +325,23 @@ _stSavedSeed !== null
   ? _ls.setItem('gambdle_use_test_seed', _stSavedSeed)
   : _ls.removeItem('gambdle_use_test_seed');
 _stRestore();
+
+// ─── Quit snapshots ───────────────────────────────────────────────────────────
+// Goes through the submit_quit database function: writing to the table directly was refused for
+// months without anyone noticing.
+describe('_submitQuit()', () => {
+  it('sends where the player was to submit_quit, once per spot', () => {
+    withLiveMode(() => withFetchSpy(calls => {
+      Object.assign(S, { screen: 'bj', bjPhase: 'bet', bjHand: 1, chips: 640 });
+      _lastQuitSnap = '';
+      _submitQuit(); _submitQuit();
+      assertEqual(calls.length, 1, 'the same spot is only sent once');
+      assert(calls[0].url.endsWith('/rest/v1/rpc/submit_quit'), calls[0].url);
+      assertEqual(calls[0].opts.keepalive, true);
+      const b = JSON.parse(calls[0].opts.body);
+      assertEqual(Object.keys(b).sort().join(','), 'p_chips,p_fingerprint,p_hand,p_phase,p_screen,p_seed');
+      assertEqual(b.p_chips, 640); assertEqual(b.p_screen, 'bj'); assertEqual(b.p_hand, 1);
+      _stRestore();
+    }));
+  });
+});

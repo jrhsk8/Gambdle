@@ -72,11 +72,15 @@ const TUTORIAL_OFF_NOTE =
 // New players don't see the current note, only later ones.
 const WHATS_NEW = {
   enabled: true,
-  id: 'v1.101',
-  title: "Gambdle has a new look!",
-  body: `Prefer the old one? Switch any time in <b>File → Preferences → Style</b>.
-    <div class="xpb-links"><a onclick="useClassicStyle()">Switch to Classic</a><a onclick="dismissPopup();showFeedbackDialog()">Send feedback</a></div>
-    We're still tweaking it, so tell us what you think.`,
+  id: 'v1.106',
+  title: "What's new in Gambdle",
+  body: `<ul class="xpb-list">
+      <li><b>New look:</b> Gambdle has a new look! Prefer the old one? Use the button below, or pick Classic in File → Preferences → Style.</li>
+      <li><b>Friends:</b> Invite your friends to a group! Find out who the real high rollers are.</li>
+      <li><b>New modifiers:</b> Safety Net and four Lucky Suits join the daily mix.</li>
+    </ul>
+    <div class="xpb-links"><a onclick="toggleStyle(this)">Use the old look</a><a onclick="dismissPopup();showFriends()">Open Friends</a></div>
+    What do you think? <a class="xpb-text" onclick="dismissPopup();showFeedbackDialog()">Send feedback</a>`,
 };
 
 // ─── ABOUT GAMBDLE ──────────────────────────────────────────────────────────
@@ -237,6 +241,7 @@ function buildShareText(){
     `${g2.shareIcon} ${g2.short} (${sign(g2Net)})`,
     `🎡 Roulette (${sign(rNet)})`,
     ..._ladShareLine(),
+    ...(S.safetyNet ? [`🛟 Safety Net (${sign(S.safetyNet.amt)})`] : []),
     ``,
     `${trophy} Finished with ${fmt(S.chips)} chips${topSuffix}`,
     // Keep the protocol on the URL: Discord (and most chat apps) only auto-link/embed when it's present.

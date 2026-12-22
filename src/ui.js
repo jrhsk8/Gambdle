@@ -69,6 +69,11 @@ function renderCards(cards, sz, animFrom=ANIM_NONE, interval=0, base=0, ex='') {
   }).join('');
 }
 
+// A betting chip: flat face, darker edge, square marks and a dashed ring. The colours come from the
+// .ch-10 to .ch-1000 rules in styles.css.
+const CHIP_FACE='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="var(--c-edge)"/><circle cx="32" cy="32" r="28.5" fill="var(--c-face)"/><g fill="var(--c-mark)">'
+  +[0,45,90,135,180,225,270,315].map(a=>`<path d="M28.2 1.2a31 31 0 0 1 7.6 0l-.7 6.5h-6.2z" transform="rotate(${a} 32 32)"/>`).join('')
+  +'</g><circle cx="32" cy="32" r="21" fill="none" stroke="var(--c-mark)" stroke-width="1.4" stroke-dasharray="3 2.5" opacity=".8"/></svg>';
 // betAmtHTML (optional) overrides the contents of the bet-amount box; when omitted it shows the
 // default "Bet <value>" readout (#bv). UTH passes its Ante+Blind+total summary here instead.
 function chipSel(maxC,curBet,denoms,extraBtn='',betAmtHTML){
@@ -76,7 +81,7 @@ function chipSel(maxC,curBet,denoms,extraBtn='',betAmtHTML){
   // chip_div day: collapse to a single chip worth `div` internally (shown as "1"), wearing the grey
   // 10-chip's look. data-v / addChip stay in internal units, so all the bet-cap math is unchanged.
   const ds = div>1 ? [div] : (denoms||[10,25,50,100,250,500,1000]);
-  const btns=ds.map(d=>`<button class="chbtn ${div>1?'ch-10':'ch-'+d}" data-v="${d}" onclick="addChip(${d})" ${curBet+d>maxC?'disabled':''}><span>${div>1?d/div:d}</span></button>`).join('');
+  const btns=ds.map(d=>`<button class="chbtn ${div>1?'ch-10':'ch-'+d}" data-v="${d}" onclick="addChip(${d})" ${curBet+d>maxC?'disabled':''}>${CHIP_FACE}<span>${div>1?d/div:d}</span></button>`).join('');
   // Uses the same HTML as betInlay so the bet box looks identical on every screen. #bv is the
   // number that gets updated as the bet changes.
   const amt=betAmtHTML!=null?betAmtHTML
@@ -132,6 +137,7 @@ function hdr(sub){
   <div class="menu-bar">
     <span class="mb-item" onclick="toggleMenu('file',this);event.stopPropagation()"><u>F</u>ile</span>
     <span class="mb-item" onclick="toggleMenu('help',this);event.stopPropagation()"><u>H</u>elp</span>
+    <span class="mb-item" onclick="showFriends();event.stopPropagation()">F<u>r</u>iends</span>
     <span class="mb-item" onclick="showDonate();event.stopPropagation()"><u>D</u>onate</span>
     ${DEV_OVERRIDE ? `<span class="mb-item" onclick="toggleMenu('dev',this);event.stopPropagation()"><u>D</u>eveloper</span>` : ''}
     <span class="mb-right"><span id="${DOM.chipBadge}" class="chip-badge">${icon('chip')} ${cfmt(S.chips)}</span></span>
@@ -151,9 +157,9 @@ function modBannerHTML(slim=false){
   return `<div class="mod-banner${slim?' mod-banner-slim':''}" onclick="showActiveModInfo()" title="View modifier details">
     <div class="mod-banner-l">
       <div class="mod-banner-label">Today's modifier</div>
-      <div class="mod-banner-title">${icon('star', { fill: true, cls: 'mod-star' })} ${modTitle}</div>
+      <div class="mod-banner-title">${icon('star')} ${modTitle}</div>
     </div>
-    <div class="mod-banner-r">${modDesc||''}</div>
+    <div class="mod-banner-r">${suitSpans(modDesc||'')}</div>
   </div>`;
 }
 
@@ -302,21 +308,23 @@ function _refreshShareBox(){
   if (box) box.textContent = buildShareText();
 }
 function doShare(){
-  const text = buildShareText();
+  copyText(buildShareText(), 'Copied! 🎲');
+}
+function copyText(text, done){
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(()=>toast('Copied! 🎲')).catch(()=>_fallbackCopy(text));
+    navigator.clipboard.writeText(text).then(()=>toast(done)).catch(()=>_fallbackCopy(text, done));
   } else {
-    _fallbackCopy(text);
+    _fallbackCopy(text, done);
   }
 }
-function _fallbackCopy(text){
+function _fallbackCopy(text, done){
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
   document.body.appendChild(ta);
   ta.focus(); ta.select();
-  try { document.execCommand('copy'); toast('Copied! 🎲'); }
-  catch { toast('Copy failed. Try long-pressing the share text.'); }
+  try { document.execCommand('copy'); toast(done); }
+  catch { toast('Copy failed.'); }
   document.body.removeChild(ta);
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}

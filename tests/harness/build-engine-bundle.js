@@ -31,6 +31,8 @@ const OUT = path.join('supabase', 'functions', '_shared', 'engine-bundle.mjs');
 // than a silent omission.
 const EXCLUDE = {
   'icons.js': 'DOM-only icon() glyphs; stubbed to a no-op in STUB below, never read by replay',
+  'symbols.js': 'friend symbol pictures; nothing to do with scoring',
+  'friends.js': 'Friends window and chart; reads scores from the server, never sets them',
   'net.js': 'Supabase fetch adapter; server replay never calls out to the network',
   'record.js': 'DOM-facing history/transcript bookkeeping (mkOutcome, txLog); replay reads raw tx events, not this layer',
   'dom-ids.js': 'DOM element id lookup table; no DOM exists server-side',

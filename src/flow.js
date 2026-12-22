@@ -76,7 +76,7 @@ function render(){
     document.querySelectorAll('.panel').forEach(el=>{el.style.animation='none';el.style.opacity='1';el.style.transform='none';});
   }
   saveState();
-  if (S.screen === 'results') { submitAndFetchLeaderboard(); fetchScoreDistribution(); }
+  if (S.screen === 'results') fetchScoreDistribution(submitAndFetchLeaderboard());
   if (S.screen === 'devstats') fetchDevStats();
   if (S.screen === 'retention') fetchRetention();
   if (S.screen === 'devices') fetchDevices();
@@ -164,15 +164,27 @@ function advanceHand(){ GAMES[S.screen].nextHand(); }
 // Starts the first game. The dev menu can change which game that is.
 function _enterFirstSlot(){ S.screen=GAME1; S[GAMES[GAME1].phaseKey]='bet'; }
 
-// The result screen shared by the card games: headline, chip change, `detailHTML`, then the new
-// total and the button to continue.
-function _resultPanel(dotsHTML, delta, headlineHTML, detailHTML, btnAction, btnText, panelCls='') {
+// Small notes beside the chip change, saying what today's modifier added. Empty on other days.
+//   suitNote  Lucky suit days, on a winning hand. `cards` is the player's hand.
+//   netNote   Safety Net day, on the hand where it paid out
+function suitNote(delta, cards){
+  const boost=suitBoostFor(getMod, cards);
+  return delta>0 && boost>1 ? ` <span class="result-note">${getMod('suit_bonus')}︎ +${Math.round((boost-1)*100)}%</span>` : '';
+}
+function netNote(slot, hand){
+  const n=S.safetyNet;
+  return n && n.slot===slot && n.hand===hand ? ` <span class="result-note">Safety Net ${csign(n.amt)}</span>` : '';
+}
+
+// The result screen shared by the card games: headline, chip change with any `noteHTML`,
+// `detailHTML`, then the new total and the button to continue.
+function _resultPanel(dotsHTML, delta, headlineHTML, noteHTML, detailHTML, btnAction, btnText, panelCls='') {
   return `<div class="panel ${panelCls}" style="text-align:center">
     ${dotsHTML}
     <div class="divider"></div>
     <div class="result-head">
       <div class="result-hl" style="color:${colFelt(delta)}">${headlineHTML}</div>
-      <div class="result-sub" style="color:${colFelt(delta)}">${csign(delta)} chips</div>
+      <div class="result-sub" style="color:${colFelt(delta)}">${csign(delta)} chips${noteHTML}</div>
     </div>
     ${detailHTML}
     ${gameControls(betInlay('Your chips', cfmt(S.chips)), `<button class="btn-gold" onclick="${btnAction}">${btnText}</button>`)}
@@ -182,7 +194,7 @@ function _resultPanel(dotsHTML, delta, headlineHTML, detailHTML, btnAction, btnT
 // The label and action for the continue button on a card game's result screen: Game Over if busted,
 // Next Hand if there are hands left, otherwise the next game.
 function resultAdvanceBtn(isLast, nextScreen) {
-  if (isChipBusted()) return { text: `Game Over ${icon('skull',{fill:true})}`, action: "advanceTo('results')" };
+  if (isChipBusted()) return { text: `Game Over ${icon('skull')}`, action: "advanceTo('results')" };
   // Hands left, but nothing legal to bet on them (see _noLegalBet): label the button for where the
   // run actually goes next instead of promising a hand the player can't play.
   if (!isLast && !_noLegalBet(S.screen)) return { text: 'Next Hand →',  action: 'advanceHand()' };
@@ -470,6 +482,7 @@ async function _submitClient() {
 
 // Records where the player was each time the tab is hidden or closed: screen, phase, hand and
 // chips. The last one of the day wins, so it shows where they quit. Used by the dev Retention page.
+// It goes through the submit_quit database function because players can't read or write the table.
 // keepalive lets the request finish while the page is closing.
 let _lastQuitSnap = '';
 function _submitQuit() {
@@ -483,11 +496,10 @@ function _submitQuit() {
   _lastQuitSnap = sig;
   // Fire-and-forget on an unloading page: not awaited, keepalive so the request survives, no timeout
   // (an AbortController during teardown is pointless). sbFetch swallows any error internally.
-  sbFetch('/rest/v1/quits', {
+  sbFetch('/rest/v1/rpc/submit_quit', {
     method: 'POST',
     keepalive: true,
-    headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-    body: snap,
+    body: Object.fromEntries(Object.entries(snap).map(([k, v]) => ['p_' + k, v])),
   });
 }
 

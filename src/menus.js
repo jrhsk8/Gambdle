@@ -185,7 +185,7 @@ function showModSubmenu(trigger, action) {
     {key:'uth',      label:"♠ Hold'em"},
     {key:'cross',    label:`${icon('shuffle')} Cross-Game`},
     {key:'roulette', label:`${icon('target')} Roulette`},
-    {key:'choice',   label:`${icon('dice-five')} Player's Choice`},
+    {key:'choice',   label:`${icon('dice')} Player's Choice`},
   ];
   const rows = cats.map(c => ({
     label: c.label,
@@ -205,7 +205,7 @@ function showModifierPopup(key) {
   closeDropdowns();
   const m = PRESET_MODIFIERS[key];
   if (!m) return;
-  const content = `<div style="font-size:1.15rem;color:var(--ink);line-height:1.55">${m.desc}</div>` +
+  const content = `<div style="font-size:1.15rem;color:var(--ink);line-height:1.55">${suitSpans(m.desc)}</div>` +
     (m.devNote ? `<div class="divider" style="margin:14px 0 10px"></div><div style="font-size:1rem;color:var(--shadow);line-height:1.5"><b>Dev Note:</b> ${m.devNote}</div>` : '');
   _openInfoModal(`${icon('star')} ${m.title}`, content, 'modifier');
 }
@@ -216,9 +216,9 @@ function showActiveModInfo() {
   closeDropdowns();
   const title = getMod('title');
   if (!title) return;
-  const desc = getMod('desc');
+  const desc = suitSpans(getMod('desc') || ''), more = suitSpans(getMod('more') || '');
   _openInfoModal(`${icon('star')} ${title}`,
-    `<div style="font-size:1.15rem;color:var(--ink);line-height:1.55">${desc || ''}</div>`, 'modifier');
+    `<div style="font-size:1.15rem;color:var(--ink);line-height:1.55">${desc}${more ? `<div style="margin-top:10px">${more}</div>` : ''}</div>`, 'modifier');
 }
 
 function toggleMenu(which, trigger) {
@@ -237,7 +237,7 @@ function toggleMenu(which, trigger) {
       { label: '↺ Reset Run', action: 'devReset()' },
       { label: `${icon('chart-bar')} Player Stats`, action: `goTo('devstats')` },
       { label: `${icon('target')} Retention`, action: `goTo('retention')` },
-      { label: `${icon('ruler')} Devices`, action: `goTo('devices')` },
+      { label: `${icon('gear')} Devices`, action: `goTo('devices')` },
       { label: `${icon('chart-bar')} Seed Checker`, action: `goTo('seedcheck')` },
       { sep: true },
       { label: 'Jump to', opens: 'showJumpSubmenu(this)' },
@@ -249,7 +249,7 @@ function toggleMenu(which, trigger) {
       { label: 'Force Modifier', opens: 'showModSubmenu(this)', attrs: 'id="dd-mod-trigger"' },
       { sep: true },
       { label: `${icon('lightbulb')} Test Tutorial`, toggle: 'devToggleTestTutorial()', checked: _testTutorial(), id: 'dev-test-tutorial-cb' },
-      { label: `${icon('ruler')} Layout Debug`, toggle: 'devToggleLayoutDebug()', checked: document.body.classList.contains('layout-debug'), id: 'dev-layout-debug-cb' },
+      { label: `${icon('gear')} Layout Debug`, toggle: 'devToggleLayoutDebug()', checked: document.body.classList.contains('layout-debug'), id: 'dev-layout-debug-cb' },
     ];
     el.innerHTML = _renderDDItems(rows);
   } else if (which === 'file') {
@@ -264,10 +264,10 @@ function toggleMenu(which, trigger) {
       { sep: true },
       { label: `${icon('envelope')} Send Feedback`, action: 'showFeedbackDialog()' },
       { sep: true },
-      { label: `${icon('ruler')} Preferences`, opens: 'showPrefsSubmenu(this)' },
+      { label: `${icon('gear')} Preferences`, opens: 'showPrefsSubmenu(this)' },
       { sep: true },
       { label: `${icon('user')} Player Profile`, action: 'showProfile()', keepOpen: true },
-      { label: `${icon('poker-chip')} About Gambdle`, action: 'showAbout()', keepOpen: true },
+      { label: `${icon('chip')} About Gambdle`, action: 'showAbout()', keepOpen: true },
     ];
     el.innerHTML = _renderDDItems(rows);
   } else {
@@ -332,8 +332,7 @@ function showFutureSubmenu(trigger) {
   const rows = [];
   for (let n = todayNum + 1; n <= todayNum + 7; n++) {
     const seed = _seedForDayNum(n);
-    const cycled = CYCLE_ORDER[(n - 1) % CYCLE_ORDER.length];
-    const modRef = DAILY_MODIFIERS[seed] || cycled;
+    const modRef = DAILY_MODIFIERS[seed] || cycledModKey(n);
     const mod = typeof modRef === 'string' ? PRESET_MODIFIERS[modRef] : modRef;
     const modLabel = mod ? `<span class="dd-key">${mod.title}</span>` : '';
     const seedNote = DAILY_SEED_OVERRIDES[seed] ? ' 🔀' : '';
@@ -388,6 +387,7 @@ function resetAllPrefs(){
   ['four_color','mute','style','cardback','deck','felt','theme'].forEach(k=>delete p[k]);
   _ls.setItem(PREFS_KEY,JSON.stringify(p));
   applyPrefs();
+  _fitModBanner(); // the style may have changed
   closeDropdowns();
 }
 const PICKER_ITEMS = {
@@ -419,11 +419,12 @@ function setPick(pickerKey,val){
     if(t)_showPickerSub(pickerKey,t);
   }
 }
-// The link in the "new look" pop-up.
-function useClassicStyle(){
-  setPick('style','classic');
-  dismissPopup();
-  toast('Classic style on');
+// The button in the "what's new" pop-up. The pop-up stays open, so the same button switches back.
+function toggleStyle(btn){
+  const toClassic=getPref('style')!=='classic';
+  setPick('style',toClassic?'classic':'default');
+  btn.textContent=toClassic?'Use the new look':'Use the old look';
+  _updateBalloonPosition(); // the window can change size with the font
 }
 // Maps preference key to the checkbox element ID so togglePref can sync the checkbox state.
 const PREF_CB_IDS={four_color:'pref-4color',mute:'file-mute-cb'};

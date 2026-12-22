@@ -129,7 +129,7 @@ function _replayBJHand(tx, i, deal, mod, acct, addNet, st, seed){
     // Dealer blackjack settles on the two up-cards (no draw). A player blackjack with a non-BJ
     // dealer still draws the dealer to 17+ (bjResolve does), consuming the shoe: pin that here.
     if(!dBJ0){ let dv = hVal(dealer); while(dv < stand17){ dealer.push(draw()); dv = hVal(dealer); } }
-    const wm = winMultFor(mod, acct.chips);
+    const wm = winMultFor(mod, acct.chips) * suitBoostFor(mod, player);
     const res = resolveBJHand({ pv: hVal(player), pBJ, dv: hVal(dealer), dBJ: isBJ(dealer), bet: bet0, wm, bjMult, ddm: 1 });
     applyLedger(acct, bjAward(res.result, bet0, res.delta));
     addNet('bj', res.delta); st.hand++;
@@ -153,7 +153,7 @@ function _replayBJHand(tx, i, deal, mod, acct, addNet, st, seed){
   }
   let dv = hVal(dealer);
   while(dv < stand17){ dealer.push(draw()); dv = hVal(dealer); }
-  const wm = winMultFor(mod, acct.chips);
+  const wm = winMultFor(mod, acct.chips) * suitBoostFor(mod, player);
   const ddm = (Rbj.doubleBonus && doubled) ? 2 : 1;
   const res = resolveBJHand({ pv: hVal(player), pBJ: false, dv, dBJ: isBJ(dealer), bet, wm, bjMult, ddm });
   applyLedger(acct, bjAward(res.result, bet, res.delta));
@@ -252,7 +252,7 @@ function _replayBJSplit(tx, j, deal, mod, acct, addNet, st, init, shoe, draw, se
   for(let h = 0; h < hands.length; h++){
     const bet = bets[h];
     const ddm = (Rbj.doubleBonus && doubled[h]) ? 2 : 1;
-    const res = resolveBJSplitHand({ pv: hVal(hands[h]), dv: dvFinal, bet, wm, ddm, spm });
+    const res = resolveBJSplitHand({ pv: hVal(hands[h]), dv: dvFinal, bet, wm: wm * suitBoostFor(mod, hands[h]), ddm, spm });
     applyLedger(acct, bjAwardSplit(res.result, bet, res.delta));
     total += res.delta;
   }
@@ -347,7 +347,7 @@ function _replayUTHHand(tx, i, deal, mod, acct, addNet, st, seed){
   // Showdown: best 5 of the 7 (8 under Triple Threat / Sixth Sense) for the player, 7 for the dealer.
   const pb = bestOf7([...hole, ...comm, ...priv]);
   const db = bestOf7([...dealer, ...comm]);
-  const wm = winMultFor(mod, acct.chips);
+  const wm = winMultFor(mod, acct.chips) * suitBoostFor(mod, hole);
   const Ruth = uthRulesFor(mod); // shared UTH rule bundle (same builder live uthResolve uses)
   const res = resolveUTH(pb, db, antePortion, blindPortion, play, {
     wm, doublePlay: Ruth.doublePlay, hardQualify: Ruth.hardQualify,
@@ -484,7 +484,7 @@ function replayRun(seed, modifiers, transcript, opts = {}){
   const acct = _engAcct();
   const net = { bj: 0, uth: 0, pk: 0, r: 0, lad: 0 };
   const addNet = (slot, delta) => { net[slot] += delta; };
-  let borrowed = false, borrowAmount = 0, picked = false, debtApplied = 0;
+  let borrowed = false, borrowAmount = 0, picked = false, debtApplied = 0, netPaid = 0;
 
   const bjSt = { idx: 0, hand: 0 };
   const uthSt = { hand: 0, redealPtr: 27, ttUsed: false };
@@ -517,11 +517,16 @@ function replayRun(seed, modifiers, transcript, opts = {}){
     const entry = GAMES[_byTxKey[g]];
     if(entry && entry.replay) i = entry.replay(i, _ctx);
     else i++; // unknown event · skip
+    // Safety Net: after a card hand, same as catchBust() in the game. Never after roulette.
+    if(g === 'bj' || g === 'uth'){
+      const pay = safetyNetPay(mod, acct.chips, netPaid > 0);
+      if(pay){ acct.credit(pay); netPaid = pay; }
+    }
   }
 
   // The final score, added up the same way as recalcChips(): 1000, minus yesterday's loan, plus
-  // today's, plus every result.
-  const chips = START_CHIPS - debtApplied + (borrowed ? (borrowAmount || BORROW_AMOUNT) : 0)
+  // today's, plus the Safety Net payout and every result.
+  const chips = START_CHIPS - debtApplied + (borrowed ? (borrowAmount || BORROW_AMOUNT) : 0) + netPaid
     + net.bj + net.uth + net.pk + net.r + net.lad;
   const slotNet = k => net[GAMES[k]?.txKey] ?? 0;
   return { chips, g1Net: slotNet(GAME1), g2Net: slotNet(GAME2), rNet: net.r, ladNet: net.lad };
@@ -540,7 +545,7 @@ function auditOutcome(record, deal, mods = {}){
     const Rbj = bjRulesFor(mod);
     const res = resolveBJHand({
       pv: hVal(player), pBJ: isBJ(player), dv: hVal(dealer), dBJ: isBJ(dealer),
-      bet: record.bet | 0, wm, bjMult: Rbj.payout, ddm: 1,
+      bet: record.bet | 0, wm: wm * suitBoostFor(mod, player), bjMult: Rbj.payout, ddm: 1,
     });
     return res.delta;
   }
@@ -549,7 +554,7 @@ function auditOutcome(record, deal, mods = {}){
     if(!record.playerBest || !record.dealerBest) return record.delta;
     const Ruth = uthRulesFor(mod);
     const res = resolveUTH(record.playerBest, record.dealerBest, record.ante | 0, record.blind | 0, record.play | 0, {
-      wm, doublePlay: Ruth.doublePlay, hardQualify: Ruth.hardQualify,
+      wm: wm * suitBoostFor(mod, record.hole || []), doublePlay: Ruth.doublePlay, hardQualify: Ruth.hardQualify,
       blindExtended: Ruth.blindExtended, blindBoost: Ruth.blindBoost,
     });
     return res.delta;

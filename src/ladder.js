@@ -192,7 +192,7 @@ const _LAD_PHASE = {
       return _ladBox(`Pot: <b>${fmt(ladPotAt(S.ladBet, S.ladRung))}</b>`, `Next rung: <b>${fmt(next)}</b>`);
     },
     cards: () => _ladCardPair(_ladCards(), S.ladIdx, false),
-    msg: () => `Rung ${S.ladRung + 1} of ${LADDER_MULTS.length + 1} · <b class="lad-bad">Ties lose.</b>`,
+    msg: () => `Rung ${S.ladRung + 1} of ${LADDER_MULTS.length} · <b class="lad-bad">Ties lose.</b>`,
     actions: () => {
       const pot = ladPotAt(S.ladBet, S.ladRung);
       return `<div class="lad-call-row">
@@ -203,9 +203,9 @@ const _LAD_PHASE = {
     },
   },
   done: {
-    head: () => ({ crash: `<span class="lad-hl lad-hl-bad">${icon('x-circle',{fill:true})} Crashed!</span>`,
-                    cash:  `<span class="lad-hl lad-hl-good">${icon('coins',{fill:true})} Cashed out!</span>`,
-                    top:   `<span class="lad-hl lad-hl-good">${icon('crown',{fill:true})} Top of the ladder!</span>` }[S.ladResult.result]),
+    head: () => ({ crash: `<span class="lad-hl lad-hl-bad">${icon('x-circle')} Crashed!</span>`,
+                    cash:  `<span class="lad-hl lad-hl-good">${icon('coins')} Cashed out!</span>`,
+                    top:   `<span class="lad-hl lad-hl-good">${icon('crown')} Top of the ladder!</span>` }[S.ladResult.result]),
     strip: () => _ladStripCells(S.ladResult.result === 'crash'),
     readout: () => {
       const r = S.ladResult, box = _ladBox;

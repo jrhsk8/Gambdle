@@ -93,7 +93,7 @@ describe('Pocket Change — modifier config', () => {
     assert(PRESET_MODIFIERS.pocket_change, 'preset retained for Archive replay + dev menu');
     assertEqual(DAILY_MODIFIERS[20260808], 'pocket_change', 'Day 96 pinned');
     assertEqual(DAILY_MODIFIERS[20260915], 'pocket_change', 'Day 134 pinned');
-    assertEqual(CYCLE_ORDER[19], 'double_pay', 'slot 20 now runs Blackjack Bonus');
+    assertEqual(cycledModKey(20), 'double_pay', 'its slot in the old order went to Blackjack Bonus');
     assertEqual(DAILY_MODIFIERS[20260617], 'uth_sixth_card', 'Jun 17 launches Sixth Sense, not Pocket Change');
   });
   it('Jun 15 (Day 42) frozen at its pre-reorder cycle value before the reshuffle', () => {
@@ -125,11 +125,11 @@ describe('new single-game mods + retirements — config', () => {
       assert(!/—/.test(m.title + m.desc + m.devNote), 'no em dashes in player-facing copy');
     });
   }
-  it('cycle grew to 38 with 17 roulette / 21 non-roulette', () => {
-    assertEqual(CYCLE_ORDER.length, 38, 'cycle length');
+  it('cycle is 43 long with 17 roulette / 26 non-roulette', () => {
+    assertEqual(CYCLE_ORDER.length, 43, 'cycle length');
     const r = CYCLE_ORDER.filter(k => PRESET_MODIFIERS[k].type === 'roulette').length;
     assertEqual(r, 17, 'roulette count');
-    assertEqual(CYCLE_ORDER.length - r, 21, 'non-roulette count');
+    assertEqual(CYCLE_ORDER.length - r, 26, 'non-roulette count');
   });
   it('retires Raise the Roof, Loose Blind, and Comeback from the cycle but keeps their presets', () => {
     for (const k of ['uth_double_play', 'uth_blind_extended', 'comeback']) {
@@ -149,9 +149,41 @@ describe('new single-game mods + retirements — config', () => {
   });
 });
 
+// ─── Safety Net and the Lucky suits ───────────────────────────────────────────
+
+describe('Safety Net and Lucky suits: config', () => {
+  const NEW = ['safety_net', 'lucky_spades', 'lucky_hearts', 'lucky_clubs', 'lucky_diamonds'];
+  const _dayOf = seed => Math.floor((Date.UTC(Math.floor(seed / 10000), Math.floor(seed / 100) % 100 - 1, seed % 100) - START_DATE_UTC) / 86400000) + 1;
+  it('were added to the order without dropping anything', () => {
+    const before = OLD_CYCLES[OLD_CYCLES.length - 1].order;
+    assertEqual(before.length, 38);
+    for (const k of before) assert(CYCLE_ORDER.includes(k), `${k} still in the order`);
+    assertDeepEqual(CYCLE_ORDER.filter(k => !before.includes(k)), NEW);
+  });
+  it('are spread out, at least 7 days apart', () => {
+    const at = NEW.map(k => CYCLE_ORDER.indexOf(k)).sort((a, b) => a - b);
+    at.forEach((p, i) => assert((i ? p - at[i - 1] : p + CYCLE_ORDER.length - at[at.length - 1]) >= 7, `gap before slot ${p + 1}`));
+  });
+  it('the new order starts on Dec 23, 2026 and carries on from the old one', () => {
+    assertEqual(_dayOf(20261223), CYCLE_FROM);
+    assertEqual(cycledModKey(CYCLE_FROM - 1), 'bj_double_bonus', 'Dec 22, the last day of the old order');
+    assertEqual(cycledModKey(CYCLE_FROM), 'r_double_ball', 'Dec 23 is what the old order had too');
+    assertEqual(cycledModKey(CYCLE_FROM + 1), 'players_choice_bj', 'and Dec 24');
+    assertEqual(cycledModKey(_dayOf(20261225)), 'safety_net', 'Dec 25');
+    assertEqual(cycledModKey(CYCLE_FROM + 43), 'r_double_ball', 'repeats after 43 days');
+  });
+  it('days already played keep their modifier', () => {
+    assertEqual(cycledModKey(_dayOf(20261117)), 'r_group_13_24');
+    assertEqual(cycledModKey(_dayOf(20261214)), 'r_group_black');
+    assertEqual(replayDayMods(20261210, null).title, 'Odd One Out', 'the score check agrees');
+  });
+  it('no em dashes in the text', () => {
+    for (const k of NEW) assert(!/—/.test(PRESET_MODIFIERS[k].desc + PRESET_MODIFIERS[k].more), k);
+  });
+});
+
 // ─── Parity/color force-group mods: config ────────────────────────────────────
-// Even Money, Odd One Out, Seeing Red, and In the Black give every outside group button (besides
-// the 2:1 columns) a force-group day. The alternation tests above already prove the reshuffle
+// Even Money, Odd One Out, Seeing Red, and In the Black. The alternation tests above already prove the reshuffle
 // keeps roulette days non-adjacent.
 
 describe('parity/color force-group mods — config', () => {
@@ -162,7 +194,7 @@ describe('parity/color force-group mods — config', () => {
     ['r_group_black', 'In the Black', 'black'],
   ];
   for (const [key, title, grp] of CASES) {
-    it(`${key}: preset fields + group def + in cycle + no em dashes`, () => {
+    it(`${key}: preset fields + group def + no em dashes`, () => {
       const m = PRESET_MODIFIERS[key];
       assert(m, `${key} preset exists`);
       assertEqual(m.type, 'roulette', 'type');
@@ -170,7 +202,6 @@ describe('parity/color force-group mods — config', () => {
       assertEqual(m.r_force_group, grp, 'r_force_group');
       assertEqual(m.r_max_bets, 3, 'r_max_bets');
       assert(R_GROUP_INFO[grp], `R_GROUP_INFO['${grp}'] defined`);
-      assert(CYCLE_ORDER.includes(key), `${key} in CYCLE_ORDER`);
       assert(!/—/.test(m.title + m.desc + m.devNote), 'no em dashes in player-facing copy');
     });
   }
@@ -987,5 +1018,58 @@ describe('GAMES[g].rulesFor ↔ MODIFIER_SCHEMA game attribution', () => {
     for (const k of Object.keys(ALLOW)) {
       assert(k in MODIFIER_SCHEMA, `ALLOW references "${k}" which is no longer in MODIFIER_SCHEMA`);
     }
+  });
+});
+
+// ─── Safety Net and the Lucky suits: payouts ──────────────────────────────────
+
+describe('Lucky suits: payouts', () => {
+  const lucky = k => k === 'suit_bonus' ? '♠' : null;
+  it('adds 25% per matching card, and nothing on other days', () => {
+    assertEqual(suitBoostFor(lucky, [card('K','s'), card('9','h')]), 1.25);
+    assertEqual(suitBoostFor(lucky, [card('K','s'), card('9','s'), card('2','s')]), 1.75);
+    assertEqual(suitBoostFor(lucky, [card('K','h')]), 1);
+    assertEqual(suitBoostFor(() => null, [card('K','s')]), 1);
+  });
+  it('raises wins only, rounded to whole chips', () => {
+    const base = { pBJ: false, dv: 18, dBJ: false, bet: 25, wm: 1.25, bjMult: 1.5, ddm: 1 };
+    assertEqual(resolveBJHand({ ...base, pv: 20 }).delta, 31, '25 x 1.25 = 31.25');
+    assertEqual(resolveBJHand({ ...base, pv: 17 }).delta, -25, 'a loss costs the same');
+    assertEqual(resolveBJHand({ ...base, pv: 21, pBJ: true, bet: 100 }).delta, 187, 'a blackjack rounds down as usual');
+  });
+  it('Hold\'em rounds each bet on its own so they add up to the total', () => {
+    const r = resolveUTH({ cat: 5, score: 9 }, { cat: 1, score: 1 }, 13, 12, 26, { wm: 1.25, blindBoost: 1 });
+    assertEqual(r.playDelta, 33); assertEqual(r.anteDelta, 16); assertEqual(r.blindDelta, 23);
+    assertEqual(r.delta, 72);
+  });
+  it('the result note shows on a winning hand only', () => {
+    withMod('lucky_hearts', undefined, () => {
+      assert(suitNote(50, [card('K','h'), card('9','h')]).includes('+50%'));
+      assertEqual(suitNote(-50, [card('K','h')]), '');
+      assertEqual(suitNote(50, [card('K','s')]), '');
+    });
+  });
+});
+
+describe('Safety Net: payout', () => {
+  const net = k => k === 'safety_net' ? 250 : null;
+  it('pays once, and only below 10 chips', () => {
+    assertEqual(safetyNetPay(net, 0, false), 250);
+    assertEqual(safetyNetPay(net, 9, false), 250);
+    assertEqual(safetyNetPay(net, 10, false), 0);
+    assertEqual(safetyNetPay(net, 0, true), 0);
+    assertEqual(safetyNetPay(() => null, 0, false), 0);
+  });
+  it('shows on the hand it paid for, on the results screen and in the share text', () => {
+    withMod('safety_net', 0, () => {
+      S.safetyNet = null;
+      catchBust('bj', 2);
+      assertEqual(S.chips, 250);
+      assert(netNote('bj', 2).includes('+250'));
+      assertEqual(netNote('bj', 3), '');
+      assertEqual(netNote('uth', 2), '');
+      assert(screenResults().includes('Safety Net'));
+      assert(buildShareText().includes('Safety Net (+250)'));
+    });
   });
 });

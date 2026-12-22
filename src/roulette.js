@@ -342,9 +342,23 @@ function _betDisplay(b){
   };
 }
 
-// Winning-number tile(s) + name line for the result/respin screens. Double Ball shows both balls.
-function rResultNumsHTML(){
+// The wheel at rest with the ball in its pocket, as a picture. It's drawn here and not after the screen
+// is up, so it's there from the first frame. Double Ball shows both balls.
+function _restingWheelImg(){
+  const cnv=document.createElement('canvas'), size=520;
+  cnv.width=cnv.height=size;
+  const {wFinal,ballSpecs}=_wheelSpinSpec(size);
+  drawWheel(cnv,wFinal,ballSpecs.map(b=>({a:b.finalA,r:b.rf,rad:14,tint:b.tint})));
+  return `<img class="r-rest" src="${cnv.toDataURL()}" alt="">`;
+}
+// The winning number for the result and re-spin screens: the wheel with the number on it. With `rows`
+// bets listed below, the wheel gets smaller, and past 6 there's only room for the number.
+function rResultNumsHTML(rows){
   const nums=S.rSpin2!=null?[S.rSpin,S.rSpin2]:[S.rSpin];
+  if(rows<=6) return `<div class="r-res-nums r-res-wheel${rows>3?' r-small':''}">
+      <div class="wheel-pointer"></div>${_restingWheelImg()}
+      <div class="r-res-tag ${nums.length>1?'rn-blk':rCls(nums[0])}">${nums.map(n=>`${n} ${rName(n)}`).join(' &amp; ')}</div>
+    </div>`;
   return `<div class="r-res-nums" style="display:flex;justify-content:center;gap:10px;margin-bottom:4px">
       ${nums.map(n=>`<div class="r-res-num ${rCls(n)}">${n}</div>`).join('')}
     </div>
@@ -387,7 +401,7 @@ function screenRouletteRespin(){
   const wm=winMult();
   const displayDelta=wm>1&&totalDelta>0?totalDelta*wm:totalDelta;
   const displayCol=colFelt(displayDelta), displaySigned=csign(displayDelta);
-  const betRows=betPreviews.map(b=>`<div class="irow" style="margin-bottom:4px">
+  const betRows=betPreviews.map(b=>`<div class="irow" style="margin-bottom:${betPreviews.length>4?0:4}px;${betPreviews.length>4?'padding-top:0;padding-bottom:0':''}">
     <span class="ik"><b>${b.label}</b> · Pays ${b.pay}:1</span>
     <span style="font-family:var(--btn-f);font-size:1.2rem;color:${b.color}">${b.signedDelta}</span>
   </div>`).join('');
@@ -396,7 +410,7 @@ function screenRouletteRespin(){
     ${gameDots([], 0, 'spinning', 2)}
     <div class="divider"></div>
     <div class="vband">
-      ${rResultNumsHTML()}
+      ${rResultNumsHTML(betPreviews.length)}
       <div style="font-size:1.6rem;font-weight:700;color:${displayCol};margin-bottom:8px">${displaySigned} chips</div>
     </div>
     <div class="divider"></div>
@@ -512,8 +526,8 @@ function screenRouletteResult(){
       <span style="font-family:var(--btn-f);font-size:1.35rem;color:${b.color}">${b.signedDelta}</span>
     </div>`).join('');
   return `${hdr('Roulette · Result')}
-  <div class="panel r-result-panel" style="text-align:center">
-    ${rResultNumsHTML()}
+  <div class="panel r-result-panel${bets.length>4?' r-many':''}${bets.length>6?' r-most':''}" style="text-align:center">
+    ${rResultNumsHTML(bets.length)}
     <div class="result-head">
       <div class="result-hl" style="color:${colFelt(res.delta)}">${res.delta>0?'You Win!':res.delta===0?'Push':'You Lose!'}</div>
       <div class="result-sub" style="color:${colFelt(res.delta)}">${csign(res.delta)} chips</div>

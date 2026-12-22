@@ -51,37 +51,23 @@ describe('seedToDayNum — known values', () => {
 // ─── CYCLE_ORDER wrap ─────────────────────────────────────────────────────────
 
 describe('CYCLE_ORDER cycle wrap', () => {
-  it('has exactly 38 entries', () => {
-    assertEqual(CYCLE_ORDER.length, 38);
+  it('the first order runs from Day 1 and repeats every 38 days', () => {
+    const { order } = OLD_CYCLES[0];
+    assertEqual(cycledModKey(1), order[0], 'Day 1');
+    assertEqual(cycledModKey(38), order[37], 'Day 38 is the last slot');
+    assertEqual(cycledModKey(39), order[0], 'Day 39 wraps');
   });
 
-  it('Day 1 maps to cycle index 0; Day 39 is the first wrap back to index 0', () => {
-    assertEqual((_seedToDayNum(20260505) - 1) % CYCLE_ORDER.length, 0,  'Day 1 → index 0');
-    assertEqual((_seedToDayNum(20260611) - 1) % CYCLE_ORDER.length, 37, 'Day 38 → index 37 (last slot)');
-    assertEqual((_seedToDayNum(20260612) - 1) % CYCLE_ORDER.length, 0,  'Day 39 → index 0 (first wrap)');
+  it('every day gets a real modifier, with no gap between the orders', () => {
+    for (let day = 1; day <= CYCLE_FROM + 100; day++) assert(cycledModKey(day) in PRESET_MODIFIERS, `Day ${day}`);
+    let next = 1;
+    for (const c of OLD_CYCLES) { assertEqual(c.from, next); next = c.to + 1; }
+    assertEqual(CYCLE_FROM, next, 'the current order starts the day after the last old one');
   });
 
-  it('Day 24 maps to cycle index 23', () => {
-    assertEqual((_seedToDayNum(20260528) - 1) % CYCLE_ORDER.length, 23);
-  });
-
-  it('Day 2 maps to cycle index 1', () => {
-    assertEqual((_seedToDayNum(20260506) - 1) % CYCLE_ORDER.length, 1);
-  });
-
-  it('cycle index is always in [0, length-1] for any positive day number', () => {
-    for (let dayNum = 1; dayNum <= 200; dayNum++) {
-      const idx = (dayNum - 1) % CYCLE_ORDER.length;
-      assert(idx >= 0 && idx <= CYCLE_ORDER.length - 1, `dayNum ${dayNum} → idx ${idx}`);
-    }
-  });
-
-  it('all cycle slots are visited before wrapping', () => {
-    const visited = new Set();
-    for (let dayNum = 1; dayNum <= CYCLE_ORDER.length; dayNum++) {
-      visited.add((dayNum - 1) % CYCLE_ORDER.length);
-    }
-    assertEqual(visited.size, CYCLE_ORDER.length, 'all indices visited in the first full cycle');
+  it('every slot comes up once in each round of the current order', () => {
+    const seen = new Set(CYCLE_ORDER.map((_, i) => cycledModKey(CYCLE_FROM + i)));
+    assertEqual(seen.size, CYCLE_ORDER.length);
   });
 });
 
@@ -97,11 +83,8 @@ describe('getActiveDayNum — runtime', () => {
     assertEqual(getActiveDayNum(), _seedToDayNum(getActiveSeed()));
   });
 
-  it('cycle index derived from getActiveDayNum is valid', () => {
-    const idx = (getActiveDayNum() - 1) % CYCLE_ORDER.length;
-    assert(idx >= 0 && idx < CYCLE_ORDER.length, `cycle idx ${idx} out of range`);
-    assert(typeof CYCLE_ORDER[idx] === 'string', 'cycle entry is a string key');
-    assert(CYCLE_ORDER[idx] in PRESET_MODIFIERS, `cycle key "${CYCLE_ORDER[idx]}" exists`);
+  it('today gets a real modifier from the order', () => {
+    assert(cycledModKey(getActiveDayNum()) in PRESET_MODIFIERS, `today: ${cycledModKey(getActiveDayNum())}`);
   });
 });
 
@@ -145,7 +128,7 @@ describe('getMod — DAILY_MODIFIERS override', () => {
     delete DAILY_MODIFIERS[curSeed]; // remove override
     S.forcedMod = null;
     try {
-      const cycleKey = CYCLE_ORDER[(getActiveDayNum() - 1) % CYCLE_ORDER.length];
+      const cycleKey = cycledModKey(getActiveDayNum());
       const expected = PRESET_MODIFIERS[cycleKey].bj_payout ?? null;
       assertEqual(getMod('bj_payout'), expected !== undefined ? expected : null);
     } finally {

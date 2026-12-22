@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Join my Gambdle group</title>
+<!-- gambdle.net/friend?c=CODE. Gives invite links their own preview, then opens the game. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="You're invited to a Gambdle group. Same cards for everyone, every day.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Join my Gambdle group">
+<meta property="og:description" content="Same cards for everyone, every day. Pick a symbol and see who does best.">
+<meta property="og:image" content="https://gambdle.net/assets/og-image.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>
+  location.replace('./?friend=' + encodeURIComponent(new URLSearchParams(location.search).get('c') || ''));
+</script>
+</head>
+<body style="background:#004e98"><a href="./" style="color:#fff">Play Gambdle</a></body>
+</html>

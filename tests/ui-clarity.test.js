@@ -66,6 +66,27 @@ describe('Style preference', () => {
     assertDeepEqual(PICKER_ITEMS.felt.options.map(o => o.label), ['Green', 'Maroon']);
   });
   it('the "new look" note offers both links', () => {
-    assert(WHATS_NEW.body.includes('useClassicStyle()')); assert(WHATS_NEW.body.includes('showFeedbackDialog()')); assert(WHATS_NEW.body.includes('Preferences → Style'));
+    assert(WHATS_NEW.body.includes('toggleStyle(this)')); assert(WHATS_NEW.body.includes('showFeedbackDialog()')); assert(WHATS_NEW.body.includes('Preferences → Style'));
+  });
+});
+
+// ─── Style button in the "what's new" note ────────────────────────────────────
+describe('toggleStyle()', () => {
+  it('switches to the old look and back, and says what it will do next', () => {
+    const saved = getPref('style'), btn = document.createElement('a');
+    try {
+      setPick('style', 'default');
+      toggleStyle(btn);
+      assertEqual(getPref('style'), 'classic'); assert(document.body.classList.contains('style-classic'));
+      assertEqual(btn.textContent, 'Use the new look');
+      toggleStyle(btn);
+      assertEqual(getPref('style'), 'default'); assert(!document.body.classList.contains('style-classic'));
+      assertEqual(btn.textContent, 'Use the old look');
+    } finally { setPref('style', saved); applyPrefs(); }
+  });
+  it('Reset All goes back to the new look', () => {
+    const saved = getPrefs();
+    try { setPick('style', 'classic'); resetAllPrefs(); assert(!document.body.classList.contains('style-classic')); }
+    finally { _ls.setItem(PREFS_KEY, JSON.stringify(saved)); applyPrefs(); }
   });
 });

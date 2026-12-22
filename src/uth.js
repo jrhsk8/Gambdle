@@ -273,7 +273,7 @@ function uthFold(){
   S.uthFolded=true;
   const ante=_uthAntePortion(),blind=_uthBlindPortion();
   S.uthHistory.push(mkOutcome('uth',-(ante+blind),'fold',{ante,blind,play:0,playMult:0,anteDelta:-ante,blindDelta:-blind,playDelta:0,playerBest:null,dealerBest:null,dealerQualifies:false}));
-  S.uthHand++;S.uthPhase='reveal';
+  S.uthHand++;catchBust('uth',S.uthHand);S.uthPhase='reveal';
   updateUthCommunityCards();
   runReveal({steps:[],finishAt:UTH_REVEAL_TOTAL_MS,signal:()=>S.uthPhase==='reveal',
     onFinish:()=>{_noAnim=true;S.uthPhase='result';navRender();updateChipDisplay();}});
@@ -292,9 +292,9 @@ function resolveUTH(pb, db, ante, blind, play, mods){
   let anteDelta=0, blindDelta=0, playDelta=0;
   if(cmp>0){
     const playMult = mods.doublePlay ? 2 : 1;
-    playDelta = play*playMult*wm;
-    anteDelta = dealerQualifies ? ante*wm : 0;
-    blindDelta = uthBlindDelta(pb.cat, blind, {extended:mods.blindExtended, boost:mods.blindBoost}) * wm;
+    playDelta = Math.round(play*playMult*wm); // wm can be a fraction on Lucky suit days
+    anteDelta = dealerQualifies ? Math.round(ante*wm) : 0;
+    blindDelta = Math.round(uthBlindDelta(pb.cat, blind, {extended:mods.blindExtended, boost:mods.blindBoost}) * wm);
   }else if(cmp===0){
     anteDelta=0; blindDelta=0; playDelta=0;
   }else{
@@ -325,14 +325,14 @@ function uthResolve(){
   const db2=bestOf7([...S.uthDealer,...S.uthComm]);
   const R=uthRules();
   const res=resolveUTH(pb,db2,ante,blind,play,{
-    wm:winMult(), doublePlay:R.doublePlay, hardQualify:R.hardQualify,
+    wm:winMult()*suitBoostFor(getMod,S.uthHole), doublePlay:R.doublePlay, hardQualify:R.hardQualify,
     blindExtended:R.blindExtended, blindBoost:R.blindBoost,
   });
   // Apply chips per leg through the shared settlement ledger (the same one the Engine replays).
   applyLedger(liveAcct(),uthAward(res,ante,blind,play));
   const {anteDelta,blindDelta,playDelta,delta,dealerQualifies,result}=res;
-  S.uthHistory.push(mkOutcome('uth',delta,result,{ante,blind,play,playMult:S.uthRaiseMult,anteDelta,blindDelta,playDelta,playerBest:pb,dealerBest:db2,dealerQualifies}));
-  S.uthHand++;S.uthPhase='reveal';
+  S.uthHistory.push(mkOutcome('uth',delta,result,{ante,blind,play,playMult:S.uthRaiseMult,anteDelta,blindDelta,playDelta,playerBest:pb,dealerBest:db2,dealerQualifies,hole:[...S.uthHole]}));
+  S.uthHand++;catchBust('uth',S.uthHand);S.uthPhase='reveal';
   S.uthRevealComm=5;
   updateUthCommunityCards();
   // Settle to the result panel after the reveal, via the shared scheduler's single-fire finish.
@@ -503,7 +503,7 @@ function screenUTH(){
         :`<div class="sec" style="text-align:center"><span class="sec-game-prefix">Hold'em · </span>Place Bet (Ante + Blind)</div>
           ${center}
           ${chipSel(maxAnte,S.uthAnte,[10,25,50,100,250,500,1000],'',betSummary)}
-          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="uthDeal()" ${S.uthAnte===0?'disabled':''}>Deal ${icon('shuffle',{cls:'btn-icon-gap'})}</button>`}
+          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="uthDeal()" ${S.uthAnte===0?'disabled':''}>Deal ${icon('cards',{cls:'btn-icon-gap'})}</button>`}
     </div>`;
   }
 
@@ -600,7 +600,7 @@ function screenUTH(){
       <div class="divider"></div>
       <div class="result-head">
         <div class="result-hl" style="color:var(--lose-felt)">You Folded</div>
-        <div class="result-sub" style="color:var(--lose-felt)">${csign(hist.delta)} chips</div>
+        <div class="result-sub" style="color:var(--lose-felt)">${csign(hist.delta)} chips${netNote('uth',S.uthHand)}</div>
       </div>
       <div class="uth-cards-col">
         <div>
@@ -637,7 +637,7 @@ function screenUTH(){
     <div class="divider"></div>
     <div class="result-head">
       <div class="result-hl" style="color:${colFelt(hist.delta)}">${resLabel}</div>
-      <div class="result-sub" style="color:${colFelt(hist.delta)}">${csign(hist.delta)} chips</div>
+      <div class="result-sub" style="color:${colFelt(hist.delta)}">${csign(hist.delta)} chips${suitNote(hist.delta,S.uthHole)}${netNote('uth',S.uthHand)}</div>
     </div>
     <div class="uth-cards-col">
         <div style="text-align:center">

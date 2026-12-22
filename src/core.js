@@ -15,7 +15,7 @@
 // Set browser tab title
 document.title = "♠️ Gambdle";
 
-const GAME_VERSION = 'v1.101';
+const GAME_VERSION = 'v1.106';
 
 // Storage wrapper: tries localStorage, falls back to sessionStorage (private browsing).
 // State survives tab refreshes in either case; sessionStorage clears when the tab closes.
@@ -177,8 +177,8 @@ const GAME2 = _ls.getItem('gambdle_dev_game2') || 'uth';
 // meta.icon is HTML. meta.shareIcon has to be plain text because it goes in the copied share text.
 const GAMES = {
   bj:      { meta: { icon: icon('cards'),  shareIcon: '🃏', name: 'Blackjack',             short: 'Blackjack',    desc: '3 hands · Hit, Stand, Double, Split' }, phaseKey: 'bjPhase',  betKey: 'bjBet',   handKey: 'bjHand', historyKey: 'bjHistory', txKey: 'bj' },
-  uth:     { meta: { icon: '♠',            shareIcon: '♠',  name: "Ultimate Texas Hold'em", short: "Hold'em",      desc: '3 hands · Ante, Blind & Play' },        phaseKey: 'uthPhase', betKey: 'uthAnte', handKey: 'uthHand', historyKey: 'uthHistory', txKey: 'uth' },
-  poker:   { meta: { icon: '♠',            shareIcon: '♠',  name: '5 Card Poker',           short: '5 Card Poker', desc: '3 hands · Jacks or Better' },           phaseKey: 'pkPhase',  betKey: 'pkBet',   handKey: 'pkHand', historyKey: 'pkHistory', txKey: 'pk' },
+  uth:     { meta: { icon: icon('spade'),  shareIcon: '♠',  name: "Ultimate Texas Hold'em", short: "Hold'em",      desc: '3 hands · Ante, Blind & Play' },        phaseKey: 'uthPhase', betKey: 'uthAnte', handKey: 'uthHand', historyKey: 'uthHistory', txKey: 'uth' },
+  poker:   { meta: { icon: icon('spade'),  shareIcon: '♠',  name: '5 Card Poker',           short: '5 Card Poker', desc: '3 hands · Jacks or Better' },           phaseKey: 'pkPhase',  betKey: 'pkBet',   handKey: 'pkHand', historyKey: 'pkHistory', txKey: 'pk' },
   ladder:  { meta: { icon: icon('ladder'), shareIcon: '🪜', name: 'The Ladder',             short: 'The Ladder',   desc: '1 run · Higher or lower, ties lose' },  phaseKey: 'ladPhase', betKey: 'ladBet', txKey: 'lad' },
   roulette:{ phaseKey: 'rPhase', betKey: 'rBet', txKey: 'r' },
 };
@@ -284,9 +284,7 @@ function applyPlayersChoice(mod, pick) {
 //   dayNum     the day number, used to find the slot in CYCLE_ORDER
 //   forcedMod  dev menu only
 function resolveDayMod(seed, dayNum, forcedMod) {
-  const len = CYCLE_ORDER.length;
-  const cycled = CYCLE_ORDER[((dayNum - 1) % len + len) % len];
-  return normalizeModRef(forcedMod || DAILY_MODIFIERS[seed] || cycled);
+  return normalizeModRef(forcedMod || DAILY_MODIFIERS[seed] || cycledModKey(dayNum));
 }
 
 // Resolves today's active modifier preset object (forced > date override > cycle), before the
@@ -350,12 +348,13 @@ const isBJ=cs=>cs.length===2&&hVal(cs)===21;
 // ─── GLOBAL STATE ───────────────────────────────────────────
 const START_CHIPS=1000;
 const BORROW_AMOUNT=50; // chips loaned to a busted player; deducted from next day's starting stack
+// `icon` is for the results screen, and `emoji` for the text that gets shared.
 const CHIP_TIERS=[
-  {min:2500,emoji:'🐋',label:'Whale'},
-  {min:1500,emoji:'💎',label:'High Roller'},
-  {min:1000,emoji:'🎓',label:'Apprentice'},
-  {min:1,   emoji:'😢',label:'Survivor'},
-  {min:0,   emoji:'🤡',label:'Bozo'},
+  {min:2500,emoji:'🐋',icon:'whale',  label:'Whale'},
+  {min:1500,emoji:'💎',icon:'diamond',label:'High Roller'},
+  {min:1000,emoji:'🎓',icon:'cap',    label:'Apprentice'},
+  {min:1,   emoji:'😢',icon:'sad',    label:'Survivor'},
+  {min:0,   emoji:'🤡',icon:'clown',  label:'Bozo'},
 ];
 // Always returns a tier: fallback to the last entry so NaN/negative chips never return undefined.
 function getTier(chips){return CHIP_TIERS.find(t=>chips>=t.min)||CHIP_TIERS[CHIP_TIERS.length-1];}
@@ -413,6 +412,7 @@ let S={
   borrowAmount: 0,          // actual chips borrowed (may exceed BORROW_AMOUNT under min_chips modifier)
   borrowReturnScreen: null, // screen to navigate to after borrowing chips
   debtApplied: 0,           // yesterday's loan, taken off today's starting chips
+  safetyNet: null,          // Safety Net day: {amt, slot, hand} once it has paid out
   pcPick: null,             // Player's Choice: the chosen modifier key once committed (null until picked)
 };
 
@@ -447,6 +447,22 @@ function winMultFor(mod, chips){
 }
 // Live win multiplier: winMultFor read through getMod against the live S.chips.
 function winMult(){ return winMultFor(getMod, S.chips); }
+
+// Lucky suit days: a win pays 25% more for each card of the day's suit in `cards`. Returns 1 on any
+// other day. Blackjack counts the whole hand, Hold'em only the player's own two cards.
+function suitBoostFor(mod, cards){
+  const suit=mod('suit_bonus');
+  return suit ? 1+0.25*cards.filter(c=>c.s===suit).length : 1;
+}
+
+// Safety Net day: the chips to give back after a hand that left the player bust, or 0. Only works
+// once. The game and the server's score check both use this.
+function safetyNetPay(mod, chips, used){ return !used && chips<10 ? (mod('safety_net')||0) : 0; }
+// Pays it out in the game. Remembers which hand it was, so that hand's result screen can say so.
+function catchBust(slot, hand){
+  const amt=safetyNetPay(getMod, S.chips, !!S.safetyNet);
+  if(amt){ credit(amt,'safety-net'); S.safetyNet={amt,slot,hand}; }
+}
 
 // ─── CHIP ACCOUNTING ────────────────────────────────────────────────────────
 // Every change to the player's chips goes through credit() or debit(). They round to whole chips

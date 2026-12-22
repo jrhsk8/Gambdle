@@ -45,6 +45,10 @@
 // - r_respin: true          After spin, choose to keep the result or re-spin once
 // - ladder_free: 250        The Ladder bonus round after roulette; free house-money entry of
 //                           this many chips (crash costs nothing, cash out keeps the full pot)
+// - safety_net: 250         Going bust in Blackjack or Hold'em gives this many chips back, once a day
+// - suit_bonus: '♠'         Wins pay 25% more for each card of this suit in the player's hand
+//                           (Hold'em: hole cards only). Roulette is unaffected.
+// - more: '...'             Extra explanation, shown when the player clicks the modifier banner
 // - choices: [k1,k2,k3]     Player's Choice: offer these 3 preset keys; the player picks one
 //                           before the run and it becomes the active modifier for the day.
 
@@ -74,6 +78,12 @@ const PRESET_MODIFIERS = {
   comeback:        { type: 'cross',   title: "Comeback",             desc: "Wins pay 2x if you are below 1000 chips",         comeback: true,                              devNote: '' },
   all_in_or_skip:  { type: 'cross',   title: "Martingale",           desc: "All wins are doubled. You can only go all in.",   all_in_or_skip: true,                        devNote: '' },
   ladder_day:      { type: 'cross',   title: "The Ladder",           desc: "Bonus game after roulette with a free entry", ladder_free: 250, devNote: 'Hi-lo streak climb, shared sequence for everyone. Crash costs nothing, cash out keeps the full pot.' },
+  safety_net:      { type: 'cross',   title: "Safety Net",           desc: "Go bust before roulette and get 250 chips back, once.", more: "It pays out after a Blackjack or Hold'em hand that leaves you with nothing. If you go bust again you can still borrow.", safety_net: 250, devNote: '' },
+  // Lucky suits: one modifier per suit.
+  lucky_spades:    { type: 'cross',   title: "Lucky Spades",          desc: "Wins pay 25% more for each ♠ you hold", more: "Every ♠ in your Blackjack hand counts. In Hold'em only your two hole cards count. Roulette pays as normal.", suit_bonus: '♠', devNote: '' },
+  lucky_hearts:    { type: 'cross',   title: "Lucky Hearts",          desc: "Wins pay 25% more for each ♥ you hold", more: "Every ♥ in your Blackjack hand counts. In Hold'em only your two hole cards count. Roulette pays as normal.", suit_bonus: '♥', devNote: '' },
+  lucky_diamonds:  { type: 'cross',   title: "Lucky Diamonds",        desc: "Wins pay 25% more for each ♦ you hold", more: "Every ♦ in your Blackjack hand counts. In Hold'em only your two hole cards count. Roulette pays as normal.", suit_bonus: '♦', devNote: '' },
+  lucky_clubs:     { type: 'cross',   title: "Lucky Clubs",           desc: "Wins pay 25% more for each ♣ you hold", more: "Every ♣ in your Blackjack hand counts. In Hold'em only your two hole cards count. Roulette pays as normal.", suit_bonus: '♣', devNote: '' },
   // No longer used for new days: with only 10 chips on screen, a loan wasn't enough to bet in
   // Hold'em. Kept because two past days used it.
   pocket_change:   { type: 'cross',   title: "Pocket Change",        desc: "Play with just 10 chips. Your final score is multiplied by 100.", chip_div: 100, min_chips: 100, devNote: 'Your chips wear the grey 10-chip look but each is worth 1. Internal balance/score/integrity all stay full-scale, so only the readouts shrink.' },
@@ -108,52 +118,78 @@ const PRESET_MODIFIERS = {
 };
 
 //
-// The repeating order of daily modifiers. The tests check two rules:
+// The repeating order of daily modifiers, starting on day CYCLE_FROM. The tests check two rules:
 //   1. Never two roulette days in a row.
 //   2. Any other two days in a row must be for different games.
-// Player's Choice counts as its own kind. There are 21 other days to 17 roulette days, so a few of
-// them have to sit next to each other.
-// Jun 17-24 is set in DAILY_MODIFIERS instead, so changes here don't affect those days.
+// Player's Choice counts as its own kind. 17 of the 43 days are roulette.
+//
+// To change the order, or add to it: copy the list below into OLD_CYCLES with the last day it was used
+// (today), set CYCLE_FROM to tomorrow, then edit it. That way past days in the archive, and the
+// server's check of their scores, keep the modifier they were played with.
+const CYCLE_FROM = 233; // Dec 23, 2026
 const CYCLE_ORDER = [
-  'r_hot_numbers',         // 1  · roulette
-  'uth_river_monster',     // 2  · uth
-  'r_group_1_12',          // 3  · roulette
-  'bj_double_bonus',       // 4  · bj
-  'r_double_ball',         // 5  · roulette
-  'players_choice_bj',     // 6  · choice (House Rules : all-blackjack trio)
-  'r_group_13_24',         // 7  · roulette
-  'players_choice_roul',   // 8  · choice (Croupier's Choice : all-roulette trio) ┐ non-roulette pair (choice→cross)
-  'ladder_day',            // 9  · cross (The Ladder bonus round)                 ┘
-  'r_color_double',        // 10 · roulette
-  'uth_three_hole',        // 11 · uth
-  'r_group_25_36',         // 12 · roulette
-  'bj_first_ace',          // 13 · bj
-  'r_sweet_sixteen',       // 14 · roulette
-  'players_choice_uth',    // 15 · choice (Hold'em Pick : all-Hold'em trio)
-  'r_group_1_18',          // 16 · roulette
-  'uth_sixth_card',        // 17: uth (Sixth Sense)                              ┐ non-roulette pair (uth→bj)
-  'bj_two_hands',          // 18: bj  (Double Vision)                            ┘
-  'r_group_even',          // 19: roulette (Even Money)
-  'double_pay',            // 20: bj (Blackjack Bonus · took Pocket Change's slot when it was retired)
-  'r_double_all',          // 21: roulette
-  'uth_time_travel',       // 22: uth
-  'r_group_19_36',         // 23: roulette
-  'easy_dealer',           // 24: bj
-  'r_group_red',           // 25: roulette (Seeing Red)
-  'players_choice',        // 26: choice (mixed trio · one mod from each game)   ┐ non-roulette pair (choice→cross)
-  'peek',                  // 27: cross (Dealer Peek)                            ┘
-  'r_hot_zero',            // 28: roulette
-  'uth_pocket_aces',       // 29: uth
-  'r_group_odd',           // 30: roulette (Odd One Out)
-  'bj_wild_split',         // 31: bj
-  'r_respin',              // 32: roulette
-  'players_choice_payout', // 33: choice (Big Spender · payout trio, one mod from each game)
-  'r_group_black',         // 34: roulette (In the Black)
-  'uth_suited_conn',       // 35: uth (Suited Up)                                ┐ non-roulette pair (uth→bj)
-  'bj_safe_hit',           // 36: bj  (Soft Landing)                             ┘
-  'r_color_lock',          // 37: roulette
-  'players_choice_wild',   // 38: choice (Wild Card: high-variance trio, one mod from each game)
+  'r_double_ball',         // 1  · roulette (Double Ball)
+  'players_choice_bj',     // 2  · choice (House Rules)
+  'safety_net',            // 3  · cross (Safety Net)
+  'r_group_13_24',         // 4  · roulette (Dozen II)
+  'players_choice_roul',   // 5  · choice (Croupier's Choice)
+  'ladder_day',            // 6  · cross (The Ladder)
+  'r_color_double',        // 7  · roulette (Color Bonus)
+  'uth_three_hole',        // 8  · uth (Triple Threat)
+  'r_group_25_36',         // 9  · roulette (Dozen III)
+  'bj_first_ace',          // 10 · bj (Ace Up Your Sleeve)
+  'r_sweet_sixteen',       // 11 · roulette (Sweet Sixteen)
+  'lucky_spades',          // 12 · cross (Lucky Spades)
+  'players_choice_uth',    // 13 · choice (Hold'em Pick)
+  'r_group_1_18',          // 14 · roulette (Low Numbers)
+  'uth_sixth_card',        // 15 · uth (Sixth Sense)
+  'bj_two_hands',          // 16 · bj (Double Vision)
+  'r_group_even',          // 17 · roulette (Even Money)
+  'double_pay',            // 18 · bj (Blackjack Bonus)
+  'r_double_all',          // 19 · roulette (Double Payout)
+  'lucky_hearts',          // 20 · cross (Lucky Hearts)
+  'uth_time_travel',       // 21 · uth (Time Travel)
+  'r_group_19_36',         // 22 · roulette (High Numbers)
+  'easy_dealer',           // 23 · bj (Easy Dealer)
+  'r_group_red',           // 24 · roulette (Seeing Red)
+  'players_choice',        // 25 · choice (Player's Choice)
+  'peek',                  // 26 · cross (Dealer Peek)
+  'r_hot_zero',            // 27 · roulette (Hot Zero)
+  'uth_pocket_aces',       // 28 · uth (Pocket Aces)
+  'r_group_odd',           // 29 · roulette (Odd One Out)
+  'lucky_clubs',           // 30 · cross (Lucky Clubs)
+  'bj_wild_split',         // 31 · bj (Big Splitter)
+  'r_respin',              // 32 · roulette (Second Chance)
+  'players_choice_payout', // 33 · choice (Big Spender)
+  'r_group_black',         // 34 · roulette (In the Black)
+  'uth_suited_conn',       // 35 · uth (Suited Up)
+  'bj_safe_hit',           // 36 · bj (Soft Landing)
+  'r_color_lock',          // 37 · roulette (Wait, how?)
+  'lucky_diamonds',        // 38 · cross (Lucky Diamonds)
+  'players_choice_wild',   // 39 · choice (Wild Card)
+  'r_hot_numbers',         // 40 · roulette (Hot Numbers)
+  'uth_river_monster',     // 41 · uth (River Monster)
+  'r_group_1_12',          // 42 · roulette (Dozen I)
+  'bj_double_bonus',       // 43 · bj (Quadruple Down)
 ];
+// Orders used before, oldest first. Each repeats from day `from` up to and including day `to`.
+const OLD_CYCLES = [
+  { from: 1, to: 232, order: [
+    'r_hot_numbers', 'uth_river_monster', 'r_group_1_12', 'bj_double_bonus', 'r_double_ball',
+    'players_choice_bj', 'r_group_13_24', 'players_choice_roul', 'ladder_day', 'r_color_double',
+    'uth_three_hole', 'r_group_25_36', 'bj_first_ace', 'r_sweet_sixteen', 'players_choice_uth', 'r_group_1_18',
+    'uth_sixth_card', 'bj_two_hands', 'r_group_even', 'double_pay', 'r_double_all', 'uth_time_travel',
+    'r_group_19_36', 'easy_dealer', 'r_group_red', 'players_choice', 'peek', 'r_hot_zero', 'uth_pocket_aces',
+    'r_group_odd', 'bj_wild_split', 'r_respin', 'players_choice_payout', 'r_group_black', 'uth_suited_conn',
+    'bj_safe_hit', 'r_color_lock', 'players_choice_wild',
+  ] },
+];
+// The modifier key a day gets from the repeating order, before any date in DAILY_MODIFIERS.
+function cycledModKey(dayNum) {
+  const { from, order } = OLD_CYCLES.find(c => dayNum <= c.to) || { from: CYCLE_FROM, order: CYCLE_ORDER };
+  const n = order.length;
+  return order[((dayNum - from) % n + n) % n];
+}
 
 // 
 // Date-specific overrides (YYYYMMDD). These take priority over CYCLE_ORDER.
@@ -272,13 +308,16 @@ const DAILY_SEED_OVERRIDES = {
   20270110: 93860950, // was 4/6 (High Numbers)
   20270111: 91999351, // was 4/6 (Easy Dealer)
   20270117: 99533229, // was 5/6 (Odd One Out)
+  20270122: 92685615, // was 4/6 (Big Splitter)
   20270124: 92671981, // was 4/6 (Wait, how?)
+  20270126: 93731091, // was 4/6 (Suited Up)
   20270129: 93761539, // was 5/6 (Quadruple Down)
   20270201: 93109338, // was 5/6 (Dozen II)
   20270202: 93224615, // was 4/6 (Croupier's Choice)
   20270203: 94988586, // was 5/6 (The Ladder)
   20270204: 91305571, // was 4/6 (Color Bonus)
-  20270205: 90699284, // was 4/6 (Triple Threat)
+  20270205: 98203867, // was 4/6 (House Rules)
+  20270207: 96978363, // was 5/6 (Dozen II)
   20270209: 93840796, // was 4/6 (Hold'em Pick)
   20270211: 97864552, // was 5/6 (Sixth Sense)
   20270214: 95871076, // was 5/6 (Blackjack Bonus)
@@ -287,11 +326,11 @@ const DAILY_SEED_OVERRIDES = {
   20270228: 91917209, // was 4/6 (In the Black)
   20270304: 90562286, // was 4/6 (Wild Card)
   20270309: 91766388, // was 4/6 (Double Ball)
-  20270310: 93837844, // was 4/6 (House Rules)
+  20270310: 92952241, // was 5/6 (Suited Up)
   20270311: 99563446, // was 4/6 (Dozen II)
   20270316: 98698591, // was 4/6 (Dozen III)
   20270318: 91126834, // was 4/6 (Sweet Sixteen)
-  20270322: 90691562, // was 4/6 (Double Vision)
+  20270322: 94563139, // was 5/6 (Dozen II)
   20270324: 98790082, // was 5/6 (Blackjack Bonus)
   20270325: 90437302, // was 5/6 (Double Payout)
   20270327: 96394132, // was 4/6 (High Numbers)
@@ -302,7 +341,7 @@ const DAILY_SEED_OVERRIDES = {
   20270401: 97342703, // was 5/6 (Hot Zero)
   20270403: 91750891, // was 4/6 (Odd One Out)
   20270405: 97216924, // was 4/6 (Second Chance)
-  20270408: 98079632, // was 4/6 (Suited Up)
+  20270408: 90295954, // was 4/6 (Time Travel)
   20270410: 93621453, // was 5/6 (Wait, how?)
   20270411: 96017220, // was 4/6 (Wild Card)
   20270412: 99298773, // was 4/6 (Hot Numbers)
@@ -314,26 +353,32 @@ const DAILY_SEED_OVERRIDES = {
   20270427: 93758697, // was 4/6 (Low Numbers)
   20270503: 93281994, // was 4/6 (Time Travel)
   20270506: 99114504, // was 6/6 (Seeing Red)
+  20270510: 97931319, // was 6/6 (Ace Up Your Sleeve)
   20270514: 96905743, // was 5/6 (Big Spender)
   20270522: 96609525, // was 4/6 (Dozen I)
   20270524: 93043949, // was 4/6 (Double Ball)
   20270525: 92243995, // was 4/6 (House Rules)
   20270530: 94795736, // was 4/6 (Triple Threat)
   20270531: 95095916, // was 5/6 (Dozen III)
+  20270601: 99817581, // was 4/6 (Second Chance)
   20270603: 95685187, // was 4/6 (Hold'em Pick)
-  20270604: 93267806, // was 4/6 (Low Numbers)
+  20270604: 96274116, // was 4/6 (Suited Up)
   20270607: 98889619, // was 4/6 (Even Money)
   20270609: 94036814, // was 4/6 (Double Payout)
   20270610: 91642093, // was 4/6 (Time Travel)
   20270615: 98199403, // was 4/6 (Dealer Peek)
+  20270617: 90712643, // was 5/6 (Croupier's Choice)
   20270618: 99169372, // was 4/6 (Odd One Out)
+  20270623: 95479945, // was 4/6 (Sweet Sixteen)
   20270627: 92401752, // was 5/6 (Hot Numbers)
   20270629: 91689581, // was 4/6 (Dozen I)
   20270630: 92930207, // was 4/6 (Quadruple Down)
   20270709: 98667881, // was 4/6 (Ace Up Your Sleeve)
   20270710: 96105697, // was 4/6 (Sweet Sixteen)
+  20270714: 94592381, // was 4/6 (Second Chance)
   20270715: 94189626, // was 4/6 (Even Money)
   20270716: 92375185, // was 4/6 (Blackjack Bonus)
+  20270717: 96376582, // was 4/6 (Suited Up)
   20270718: 93159596, // was 4/6 (Time Travel)
   20270721: 92393262, // was 4/6 (Seeing Red)
   20270723: 99936653, // was 5/6 (Dealer Peek)
@@ -346,22 +391,48 @@ const DAILY_SEED_OVERRIDES = {
   20270811: 91280346, // was 4/6 (Croupier's Choice)
   20270812: 97144958, // was 4/6 (The Ladder)
   20270815: 96253712, // was 4/6 (Dozen III)
-  20270816: 97427062, // was 4/6 (Ace Up Your Sleeve)
+  20270816: 92032289, // was 4/6 (High Numbers)
   20270819: 97763297, // was 4/6 (Low Numbers)
   20270822: 95730112, // was 4/6 (Even Money)
   20270829: 90959970, // was 4/6 (Player's Choice)
   20270831: 99761262, // was 4/6 (Hot Zero)
+  20270901: 98501280, // was 4/6 (Lucky Diamonds)
   20270905: 92050864, // was 4/6 (Big Spender)
   20270906: 94374204, // was 4/6 (In the Black)
-  20270907: 95195834, // was 4/6 (Suited Up)
+  20270907: 95997354, // was 4/6 (Double Ball)
   20270908: 97325680, // was 5/6 (Soft Landing)
   20270909: 94820395, // was 5/6 (Wait, how?)
   20270919: 99553533, // was 4/6 (The Ladder)
+  20270922: 97807273, // was 4/6 (Double Vision)
+  20270923: 95834743, // was 4/6 (Even Money)
+  20270927: 97462317, // was 4/6 (Time Travel)
+  20271007: 95745968, // was 4/6 (Big Splitter)
+  20271023: 99439254, // was 4/6 (Dozen II)
+  20271024: 91296626, // was 4/6 (Croupier's Choice)
+  20271030: 94730407, // was 5/6 (Sweet Sixteen)
+  20271106: 91930348, // was 4/6 (Blackjack Bonus)
+  20271108: 95155203, // was 4/6 (Lucky Hearts)
+  20271109: 94653230, // was 4/6 (Time Travel)
+  20271110: 98090857, // was 5/6 (High Numbers)
+  20271113: 92172940, // was 4/6 (Player's Choice)
+  20271114: 99192473, // was 6/6 (Dealer Peek)
+  20271120: 92655206, // was 4/6 (Second Chance)
+  20271123: 95403380, // was 5/6 (Suited Up)
+  20271126: 93361684, // was 4/6 (Lucky Diamonds)
+  20271127: 96098573, // was 4/6 (Wild Card)
+  20271202: 93132268, // was 4/6 (Double Ball)
+  20271203: 97140319, // was 4/6 (House Rules)
+  20271210: 95676061, // was 4/6 (Dozen III)
+  20271212: 96282768, // was 4/6 (Sweet Sixteen)
+  20271213: 92464680, // was 4/6 (Lucky Spades)
+  20271215: 94562367, // was 4/6 (Low Numbers)
+  20271218: 93854086, // was 4/6 (Even Money)
+  20271221: 93749492, // was 4/6 (Lucky Hearts)
   // reroll-seeds:end
 };
 
 // Validate CYCLE_ORDER entries at load time
-CYCLE_ORDER.forEach(k => {
+[...CYCLE_ORDER, ...OLD_CYCLES.flatMap(c => c.order)].forEach(k => {
   if (!PRESET_MODIFIERS[k]) throw new Error(`modifiers.js: unknown key in CYCLE_ORDER: "${k}"`);
 });
 
@@ -414,17 +485,19 @@ const MODIFIER_SCHEMA = {
   r_force_group:  { type: ['1_12', '13_24', '25_36', '1_18', '19_36', 'even', 'odd', 'red', 'black'], game: 'roulette' },
   r_max_bets:     { type: 'number', game: 'roulette' },
   r_respin:       { type: 'bool',   game: 'roulette' },
-  // Cross-game (src/core.js winMult/_effectiveBorrowAmount/isChipBusted, src/bj.js + src/uth.js peek, src/ladder.js)
+  // Cross-game (src/core.js winMult/_effectiveBorrowAmount/isChipBusted/suitBoostFor/safetyNetPay, src/bj.js + src/uth.js peek, src/ladder.js)
   min_chips:     { type: 'number', game: 'cross' },
   chip_div:      { type: 'number', game: 'cross' },
   peek:          { type: 'number', game: 'cross' },
   comeback:      { type: 'bool',   game: 'cross' },
   all_in_or_skip:{ type: 'bool',   game: 'cross' },
   ladder_free:   { type: 'number', game: 'cross' },
+  safety_net:    { type: 'number', game: 'cross' },
+  suit_bonus:    { type: ['♠', '♥', '♦', '♣'], game: 'cross' },
 };
 // Preset meta fields that aren't gameplay keys: every preset carries some subset of these plus
 // its MODIFIER_SCHEMA keys. Anything outside both sets is an unrecognized key (typo).
-const _MODIFIER_META_KEYS = ['type', 'title', 'desc', 'devNote', 'choices'];
+const _MODIFIER_META_KEYS = ['type', 'title', 'desc', 'more', 'devNote', 'choices'];
 
 // Only run these checks in dev mode and tests. This file loads before core.js, so it can't use
 // DEV_OVERRIDE.

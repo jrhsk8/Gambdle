@@ -206,7 +206,7 @@ body {
 /* line-height:1 on the badge keeps its height governed by the chip glyph (≈ the
    original emoji badge height) so the menu bar doesn't grow. The glyph reads a touch
    larger than the digits and is vertically centered by the flex box. */
-.chip-badge .ic { width: 1.05em; height: 1.05em; vertical-align: 0; }
+.status-bar .ic { width: 1em; height: 1em; vertical-align: -0.15em; margin: 0; }
 
 .status-bar {
   background: var(--panel);
@@ -305,8 +305,6 @@ body.theme-green .tb-btn:not(.close)  { background: linear-gradient(135deg, #6bc
 .mod-banner-l { flex-shrink: 0; white-space: nowrap; text-align: left; }
 .mod-banner-label { font-size: 1rem; opacity: 0.75; }
 .mod-banner-title { font-size: 1.7rem; font-weight: 700; line-height: 1.15; margin-top: 1px; }
-/* A yellow star with an orange outline, like XP's Favorites button. */
-.ic.mod-star { color: #ffd83d; stroke: #c77700; stroke-width: 20px; stroke-linejoin: round; paint-order: stroke; }
 .mod-banner-r { font-size: 1.35rem; text-align: right; line-height: 1.3; min-width: 0; }
 
 /* ── Logo / brand ───────────────────────────────────────── */
@@ -517,8 +515,8 @@ body.theme-green .tb-btn:not(.close)  { background: linear-gradient(135deg, #6bc
 .card.lg .csuit { font-size: 3.4rem; }
 .card.md .csuit { font-size: 2.8rem; }
 .card.sm .csuit { font-size: 2.2rem; }
-/* Inline SVG icons (see src/icons.js). Sized in em, color via currentColor. */
-.ic { width: 1em; height: 1em; vertical-align: -0.15em; flex: 0 0 auto; }
+/* Inline SVG icons (see src/icons.js). Sized in em. */
+.ic { width: 1.3em; height: 1.3em; vertical-align: 0.1em; margin: -0.4em 0; flex: 0 0 auto; } /* the margin stops icons making lines taller */
 /* Diamonds are narrower than the other suits in most fonts, so make them a bit bigger to match. */
 .card.suit-d .csuit { transform: scale(1.12); }
 .card.suit-d .ct-s  { transform: scale(1.1); }
@@ -537,46 +535,26 @@ body.four-color .card.suit-c .csuit { color: #1a7a3a; }
 body.four-color .sym-d { color: #1a6fcc; }
 body.four-color .sym-c { color: #1a7a3a; }
 
-/* Card back */
+/* Card back: a cream edge, a coloured panel with a fine line inside it, and one big spade. Each unlock
+   changes the colour, and Whale Back swaps the spade for a whale. Sizes are in % so it fits any card. */
 .card.back {
-  background: #8b2820;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(251,245,220,0.10) 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, rgba(251,245,220,0.10) 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at center, #a13428 0%, #8b2820 75%);
+  --back: #972a20; --back-size: 51%;
+  --back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='%23fbf5dc' d='M5 0C3.7 2.2.5 3.6.5 6.3c0 1.6 1.1 2.5 2.3 2.5.7 0 1.2-.2 1.6-.7-.1 1-.5 1.5-1.1 1.9h3.4c-.6-.4-1-.9-1.1-1.9.4.5.9.7 1.6.7 1.2 0 2.3-.9 2.3-2.5C9.5 3.6 6.3 2.2 5 0z'/%3E%3C/svg%3E");
 }
+body.cardback-orange .card.back { --back: #c95c14; } /* unlocked at 1,500 */
+body.cardback-gold .card.back { --back: #c08a22; }   /* unlocked at 10,000 */
+body.cardback-whale .card.back {                     /* unlocked at 5,000. The whale from symbols.js */
+  --back: #1c5798; --back-size: 60%;
+  --back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%231a1814' stroke-width='4' stroke-linecap='round' d='M12 9.5V6M12 6C11 4 9 3.5 7.5 4.5M12 6c1-2 3-2.5 4.5-1.5'/%3E%3Cpath fill='none' stroke='%237cc4f0' stroke-width='1.8' stroke-linecap='round' d='M12 9.5V6M12 6C11 4 9 3.5 7.5 4.5M12 6c1-2 3-2.5 4.5-1.5'/%3E%3Cpath stroke='%231a1814' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round' fill='%233f86c9' d='M3 18.5C3 13.5 7 11 12.5 11c6 0 8 4.5 11.3 4.5 1.2 0 1.7-.8 1.7-2-2.3-.3-3.5-2-3.5-4 2 0 3.7.8 4.5 2.3.8-1.5 2-2.3 4-2.3 0 2.5-1 4-2.7 4.5C28.5 21 24 27 14.5 27 7 27 3 23.5 3 18.5z'/%3E%3Cpath fill='%23d6ebfa' d='M4.2 21c5 1 11 .8 15.3 3.7-1.5.9-3.2 1.3-5 1.3-5.7 0-9.3-2.1-10.3-5z'/%3E%3Ccircle cx='8.3' cy='17.3' r='1.4' fill='%231a1814'/%3E%3C/svg%3E");
+}
+.card.back::before { content: ''; position: absolute; inset: 4.8% 6.8%; background: var(--back); border-radius: 2px; }
 .card.back::after {
-  content: ''; position: absolute; inset: 9px;
-  border: 1px dashed rgba(251,245,220,0.30); border-radius: 3px;
+  content: ''; position: absolute; inset: 8.5% 11.9%; border: 1px solid var(--card); border-radius: 1px;
+  background: var(--back-mark) center / var(--back-size) no-repeat;
 }
-.card.back::before {
-  content: 'G'; position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-family: var(--px-f); font-weight: 700;
-  color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.40);
-}
-.card.lg.back::before { font-size: 3.2rem; }
-.card.md.back::before { font-size: 2.7rem; }
-.card.sm.back::before { font-size: 2.1rem; }
 /* Maroon felt (unlockable at 2500+ PB) */
 body.felt-maroon { --felt: #701620; --felt-edge: #3d0a10; }
 
-/* Golden card back (unlockable) */
-body.cardback-gold .card.back {
-  background: #1e1206;
-  background-image:
-    linear-gradient(155deg, #f0c84a 0%, #b07820 20%, #7a5010 38%, #c4933a 52%, #f5d060 62%, #9a6818 80%, #f0c84a 100%);
-}
-body.cardback-gold .card.back::after { display: none; }
-body.cardback-gold .card.back::before { content: ''; text-shadow: none; }
-/* Orange card back (unlockable at 1500+ PB) */
-body.cardback-orange .card.back {
-  background: #8c3a00;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(251,245,220,0.10) 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, rgba(251,245,220,0.10) 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at center, #f06010 0%, #8c3a00 75%);
-}
 /* Emoji deck (unlockable at 3500+ PB): replace suit symbols and ranks with emoji */
 body.deck-emoji .ct-s,
 body.deck-emoji .csuit,
@@ -614,16 +592,6 @@ body.deck-emoji .ct-r[data-r="10"]::after { content: '🔟'; }
 body.deck-emoji .ct-r[data-r="J"]::after  { content: '🇯'; }
 body.deck-emoji .ct-r[data-r="Q"]::after  { content: '🇶'; }
 body.deck-emoji .ct-r[data-r="K"]::after  { content: '🇰'; }
-
-/* Whale card back (unlockable at 5000+ PB) */
-body.cardback-whale .card.back {
-  background: #0a2a50;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(180,220,255,0.10) 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, rgba(180,220,255,0.10) 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at center, #1a5aaa 0%, #0a2a50 75%);
-}
-body.cardback-whale .card.back::before { content: '🐋'; }
 
 .deal-anim {
   animation: deal 0.55s cubic-bezier(.22,.61,.36,1) both;
@@ -786,54 +754,34 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 /* Chip row never wraps: chips that don't fit shrink via flex-shrink rather than
    spilling onto a second row. Mobile re-asserts nowrap with tighter gap below. */
 .chip-row { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; flex-wrap: nowrap; }
+/* The picture is CHIP_FACE in ui.js. These set its three colours: face, edge and marks. */
 .chbtn {
-  position: relative; width: 60px; height: 60px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(0,0,0,0.8);
-  cursor: pointer; padding: 0;
-  background:
-    /* Top lighting/gloss */
-    radial-gradient(ellipse 60% 40% at 50% 25%, rgba(255,255,255,0.25) 0%, transparent 100%),
-    /* Thick Recessed Bevel Shadow */
-    radial-gradient(circle, transparent 40%, rgba(0,0,0,0.3) 48%, transparent 55%),
-    /* Multi-color Edge Inserts (Base + Stripe + Accent) */
-    radial-gradient(circle, var(--c-base) 0% 58%, transparent 59%),
-    repeating-conic-gradient(
-      var(--c-base) 0deg 12deg,
-      var(--c-stripe) 12deg 24deg,
-      var(--c-accent) 24deg 36deg,
-      var(--c-base) 36deg 60deg
-    );
-  box-shadow:
-    inset 0 -4px 6px rgba(0,0,0,0.28),
-    inset 0 2px 4px rgba(255,255,255,0.14),
-    0 4px 0 rgba(0,0,0,0.55),
-    0 6px 14px rgba(0,0,0,0.35);
-  color: var(--cream);
+  position: relative; width: 60px; height: 60px; padding: 0;
+  border: 0; border-radius: 50%; background: none; cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+  --c-mark: #fffaf0; color: #fff;
 }
+.chbtn > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .chbtn > span {
-  position: relative; z-index: 2;
+  position: relative;
   display: flex; align-items: center; justify-content: center;
   width: 100%; height: 100%;
-  font-family: var(--btn-f); font-size: 1.2rem;
-  text-shadow: 1px 1px 0 rgba(0,0,0,0.55);
-  letter-spacing: 0.04em;
+  font-family: var(--btn-f); font-size: 1.2rem; font-weight: 700;
 }
 .chbtn:hover:not(:disabled) { filter: brightness(1.1); }
-.chbtn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 0 4px 6px rgba(0,0,0,0.28), inset 0 -2px 4px rgba(255,255,255,0.14), 0 1px 0 rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.3);
-}
-.chbtn:disabled { opacity: 0.32; cursor: not-allowed; }
+.chbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
+.chbtn:disabled { opacity: 0.38; filter: grayscale(1); box-shadow: none; cursor: not-allowed; }
+/* Longer numbers shrink to stay inside the ring. */
+:is(.ch-100, .ch-250, .ch-500) > span { transform: scale(0.88); }
+.ch-1000 > span { transform: scale(0.72); }
 
-.ch-10   { --c-base: #b8b6b0; --c-stripe: #ffffff; --c-accent: #444444; color: var(--ink); }
-.ch-10 > span  { text-shadow: 1px 1px 0 rgba(255,255,255,0.6); color: var(--ink); }
-.ch-25   { --c-base: #b52030; --c-stripe: #ffffff; --c-accent: #1a60ae; }
-.ch-50   { --c-base: #0d6834; --c-stripe: #ffffff; --c-accent: #dfb95e; }
-.ch-100  { --c-base: #1e1e1e; --c-stripe: #ffffff; --c-accent: #b52030; }
-.ch-250  { --c-base: #1a60ae; --c-stripe: #ffffff; --c-accent: #b52030; }
-.ch-500  { --c-base: #c06818; --c-stripe: #ffffff; --c-accent: #1a60ae; }
-.ch-1000 { --c-base: #5522a8; --c-stripe: #ffffff; --c-accent: #dfb95e; }
+.ch-10   { --c-face: #c9c5ba; --c-edge: #9a968a; --c-mark: #ffffff; color: var(--ink); }
+.ch-25   { --c-face: #c0282f; --c-edge: #8a151b; }
+.ch-50   { --c-face: #1f7f49; --c-edge: #0f5730; }
+.ch-100  { --c-face: #33302a; --c-edge: #14120e; }
+.ch-250  { --c-face: #2a6cb8; --c-edge: #174a87; }
+.ch-500  { --c-face: #cf7420; --c-edge: #974d0c; }
+.ch-1000 { --c-face: #6a35b0; --c-edge: #451d7c; }
 
 /* Clear, the bet box and All In in one row. The box keeps its width and the two buttons fill the
    rest. If the panel is too narrow, the buttons go below the box. */
@@ -930,6 +878,8 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 .gold-divider { width: 60%; height: 1px; background: rgba(255,255,255,0.15); align-self: center; }
 .result-hl { font-family: var(--px-f); font-size: 3rem; margin-bottom: 4px; text-shadow: 2px 2px 0 rgba(0,0,0,0.5); }
 .result-sub { font-family: var(--btn-f); font-size: 2rem; margin-bottom: 14px; }
+/* What today's modifier added, after the chip change. */
+.result-note { font-size: .72em; color: var(--gold-hi); white-space: nowrap; }
 /* Borrow screen "0 chips remaining": a touch smaller than a normal result-sub. */
 .result-sub.borrow-rem { font-size: 1.7rem; }
 /* ── Result head ────────────────────────────────────────── */
@@ -1121,6 +1071,24 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25), 3px 4px 0 rgba(0,0,0,0.3);
   animation: popIn 0.5s cubic-bezier(.34,1.56,.64,1) both;
 }
+/* The resting wheel with the winning number on a tag across its bottom edge. */
+.r-res-wheel { display: flex; flex-direction: column; align-items: center; --rest: 240px; }
+.r-res-wheel.r-small { --rest: 170px; }
+.r-rest { width: var(--rest); height: var(--rest); display: block; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 0 4px var(--gold-lo); }
+.r-res-wheel .wheel-pointer { margin-bottom: -4px; }
+.panel:has(.dots-row) .r-res-wheel { --rest: 170px; } /* the re-spin screen has more on it */
+@media (min-width: 1024px) and (max-height: 879px) {
+  .panel:has(.dots-row) .r-res-wheel { --rest: 125px; }
+  .panel:has(.dots-row) .r-res-wheel.r-small { --rest: 100px; }
+}
+/* Long bet lists: thinner rows so the result still fits. */
+.r-many .game-manifest > div:not(.gm-sep) { padding: 3px 12px !important; }
+.r-many.r-most .game-manifest > div:not(.gm-sep) { padding: 0 12px !important; }
+.r-res-tag {
+  margin-top: -22px; position: relative; z-index: 2; padding: 3px 16px; border-radius: 17px;
+  border: 2px solid var(--gold-hi); box-shadow: 0 0 0 1px var(--ink);
+  color: var(--cream); font-size: 1.45rem; font-weight: 700; white-space: nowrap;
+}
 @keyframes popIn { from { transform: scale(.5) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 
 /* ── Results screen ─────────────────────────────────────── */
@@ -1184,6 +1152,22 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 }
 .dist-bar.you .dist-lbl { font-weight: 700; color: var(--gold-hi); }
 
+/* The button beside the chart title that swaps between everyone and friends, and the friends chart. */
+.dist-head { position: relative; }
+@media (max-width: 480px) { .style-classic #dist-title { letter-spacing: 0; padding-right: 60px; } } /* room for the button */
+.dist-swap {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; z-index: 2;
+  padding: 1px 8px; font-family: var(--btn-f); font-size: 0.95rem; line-height: 1.4; color: var(--ink);
+  background: var(--btn-face); border: 1px solid var(--ink); border-radius: 3px; box-shadow: var(--btn-plain);
+}
+.fr-bars { cursor: pointer; }
+.fr-bars .dist-lbl { bottom: -23px; font-size: 13px; }
+.fr-bars .dist-bar { max-width: 90px; }
+.dist-bars.fr-bars { justify-content: center; }
+.dist-bar.fr-none { border-width: 0; background: none; }
+.fr-none .dist-lbl { opacity: 0.45; }
+.fr-invite { display: block; width: auto; margin: 14px auto 22px; padding: 6px 18px; }
+
 /* ── Toast ──────────────────────────────────────────────── */
 #toast {
   position: fixed; top: 18px; left: 50%;
@@ -1224,6 +1208,58 @@ body.cardback-whale .card.back::before { content: '🐋'; }
    clicked comes to the front. */
 .info-modal.float-win { background: transparent; pointer-events: none; }
 .info-modal.float-win > .info-box { pointer-events: auto; }
+
+/* ── Friends window (friends.js) ────────────────────────── */
+.sym { width: 1.6em; height: 1.6em; display: block; flex-shrink: 0; }
+.fr-lead { margin: 0 0 12px; font-size: 1.1rem; line-height: 1.4; color: var(--ink); }
+.fr-head { font-size: 1.35rem; font-weight: 700; margin-bottom: 4px; }
+.fr-wide { width: 100%; }
+.fr-or { text-align: center; margin: 14px 0 6px; font-size: 1.05rem; color: var(--shadow); }
+.fr-code { display: flex; gap: 6px; }
+.fr-code .act-btn { flex: 0 0 90px; }
+.fr-input {
+  flex: 1; min-width: 0; background: var(--field); color: var(--ink);
+  border: 1px solid var(--field-line); box-shadow: var(--sunken); border-radius: 0;
+  padding: 6px 10px; font-family: var(--btn-f); font-size: 1.3rem; text-transform: uppercase;
+}
+.fr-input::placeholder { text-transform: none; color: var(--edge); }
+.fr-msg { margin-top: 10px; font-size: 1.05rem; color: var(--lose); text-align: center; }
+.fr-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
+.fr-sym {
+  display: flex; align-items: center; justify-content: center; padding: 7px 0; cursor: pointer;
+  background: var(--btn-face); border: 1px solid var(--edge); border-radius: 3px; box-shadow: var(--btn-plain);
+  font-size: 1.35rem;
+}
+.fr-sym.on { background: #f5e2a4; border-color: var(--ink); box-shadow: 0 0 0 2px var(--gold); }
+.fr-sym:disabled { opacity: 0.22; cursor: default; box-shadow: none; }
+.fr-btns { margin-top: 8px; }
+.fr-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.fr-tab {
+  padding: 4px 12px; cursor: pointer; font-family: var(--btn-f); font-size: 1.05rem; color: var(--ink);
+  background: var(--btn-face); border: 1px solid var(--edge); border-radius: 3px; box-shadow: var(--btn-plain);
+}
+.fr-tab.on { background: var(--gold-face); font-weight: 700; }
+.fr-table { background: var(--field); border: 1px solid var(--field-line); box-shadow: var(--sunken); margin-bottom: 10px; max-height: 46vh; overflow-y: auto; }
+.fr-wait { padding: 26px 10px; text-align: center; color: var(--shadow); }
+.fr-wait .fr-msg { margin: 0; }
+.fr-row {
+  display: grid; grid-template-columns: 1.7em minmax(0, 1fr) 4.4em 4.2em 3.6em; gap: 6px; align-items: center;
+  padding: 5px 10px; font-size: 1.15rem; border-top: 1px solid rgba(0,0,0,0.1);
+}
+.fr-row > span:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.fr-row.me { background: #f5e2a4; }
+.fr-th { border-top: 0; font-size: 1rem; color: var(--shadow); position: sticky; top: 0; background: var(--field); }
+.fr-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-row .fr-num { font-weight: 700; }
+.fr-dim { color: var(--shadow); }
+.fr-note, .fr-foot { text-align: center; font-size: 1.05rem; color: var(--shadow); margin-bottom: 10px; }
+.fr-foot { margin: 10px 0 0; }
+@media (max-width: 480px) {
+  #win-friends .info-content { padding: 14px 12px; }
+  .fr-row { grid-template-columns: 1.6em minmax(0, 1fr) 46px 46px 36px; gap: 4px; padding: 5px 6px; font-size: 1.05rem; }
+  .fr-th { font-size: 0.95rem; }
+  .fr-you { display: none; } /* the row is highlighted anyway */
+}
 
 /* ── Player Profile window (File → Player Profile) ───────── */
 .pf-tier { text-align: center; font-family: var(--btn-f); font-size: 1.6rem; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
@@ -1397,8 +1433,11 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   to   { opacity: 0; transform: translateY(8px); }
 }
 
-.xpb-links { display: flex; gap: 8px; margin: 8px 0; }
-.xpb-links a { flex: 1; padding: 5px 4px; text-align: center; font-weight: 700; color: #0b3fa8; background: var(--btn-face); border: 1px solid var(--btn-line); border-radius: 3px; cursor: pointer; }
+.xpb-list { margin: 0; padding-left: 1.1em; }
+.xpb-list li + li { margin-top: 5px; }
+.xpb-text { color: #0b3fa8; text-decoration: underline; cursor: pointer; }
+.xpb-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.xpb-links a { flex: 1; padding: 5px 8px; white-space: nowrap; text-align: center; font-weight: 700; color: #0b3fa8; background: var(--btn-face); border: 1px solid var(--btn-line); border-radius: 3px; cursor: pointer; }
 
 /* ── Desktop-only: draggable window cursor ──────────────── */
 @media (hover: hover) and (min-width: 481px) {
@@ -1629,7 +1668,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
      narrowest phone. */
   .chip-row { flex-wrap: nowrap; gap: 5px; }
   .chbtn { width: 44px; height: 44px; }
-  .ch-1000 > span { font-size: 1rem; }
   /* Clear, bet box and All In stay on one row on phones too. The box gives up width first, so on
      phones it isn't as wide as the box on other screens. */
   .bet-row { gap: 6px; flex-wrap: nowrap; max-width: none; }
@@ -1689,7 +1727,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .csuit { font-size: 2.4rem; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .ct-r { font-size: 1.1rem; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .ct-s { font-size: 0.92rem; }
-  .panel:has(.bj-split-active) #bj-dealer-section .card.lg.back::before { font-size: 2.3rem; }
   /* Control-position parity: the active-hand section absorbs the spare height (flex:1) and the control
      cluster sits flush at the panel bottom, so the box + buttons land at the same Y as every other screen
      (the enlarged active cards fill the freed felt). */
@@ -1956,7 +1993,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#bj-player-hand) .card.lg .ct-r { font-size: 1.42rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-s { font-size: 1.16rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-r[data-r="10"] { font-size: 1.1rem !important; }
-  .panel:has(#bj-player-hand) .card.lg.back::before { font-size: 3.4rem; }
   .panel:has(#bj-player-hand) .sec { font-size: 1.35rem; }
   .panel:has(#bj-player-hand) .hand-val { font-size: 2.2rem; margin-top: 4px; }
   .panel:has(#bj-player-hand) #bj-dealer-section .hand-val { font-size: 2.1rem; }
@@ -1997,7 +2033,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-split-active .card.lg .ct-s { font-size: 1.14rem; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .ct-r[data-r="10"],
   .bj-split-active .card.lg .ct-r[data-r="10"] { font-size: 1.08rem !important; }
-  .panel:has(.bj-split-active) #bj-dealer-section .card.lg.back::before { font-size: 3.1rem; }
   .bj-split-active .hand-val { font-size: 1.8rem !important; margin-top: 7px !important; }
   /* Tight act-btns under split. No padding-top: it would push the box up off the canonical Y (the
      box→button spacing is the .game-controls gap, kept uniform for control-position parity). */
@@ -2255,12 +2290,12 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(.hand > .card.md:nth-child(5)) > .btn-gold:last-child { margin-bottom: auto; }
 
   /* Roulette result: keep the modifier pinned; center only the result stack. */
-  .panel:has(.r-res-num) {
+  .panel:has(.r-res-nums) {
     justify-content: flex-start;
     gap: 10px;
   }
-  .panel:has(.r-res-num) > div:has(> .r-res-num) { margin-top: auto; }
-  .panel:has(.r-res-num) .r-res-num {
+  .panel:has(.r-res-nums) > div:has(> .r-res-num) { margin-top: auto; }
+  .panel:has(.r-res-nums) .r-res-num {
     width: 108px;
     height: 108px;
     font-size: 2.7rem;
@@ -2353,7 +2388,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-split-active .card.lg .ct-r { font-size: 1.1rem; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .ct-s,
   .bj-split-active .card.lg .ct-s { font-size: 0.92rem; }
-  .panel:has(.bj-split-active) #bj-dealer-section .card.lg.back::before { font-size: 2.5rem; }
   .bj-split-active .hand-val { font-size: 1.5rem !important; margin-top: 4px !important; }
 }
 @media (min-width: 1024px) and (min-height: 880px) {
@@ -2385,7 +2419,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-split-active .card.lg .ct-s { font-size: 1.22rem; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .ct-r[data-r="10"],
   .bj-split-active .card.lg .ct-r[data-r="10"] { font-size: 1.16rem !important; }
-  .panel:has(.bj-split-active) #bj-dealer-section .card.lg.back::before { font-size: 3.5rem; }
   .bj-split-active .hand-val { font-size: 1.95rem !important; }
   .bj-split-aside .card.sm { width: 54px; height: 76px; }
   .bj-split-aside .card.sm .csuit { font-size: 1.7rem; }
@@ -2406,7 +2439,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#bj-player-hand) .card.lg .ct-r { font-size: 1.6rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-s { font-size: 1.3rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-r[data-r="10"] { font-size: 1.25rem !important; }
-  .panel:has(#bj-player-hand) .card.lg.back::before { font-size: 3.8rem; }
   .panel:has(#bj-player-hand) .sec { font-size: 1.5rem; }
   .panel:has(#bj-player-hand) .hand-val { font-size: 2.6rem; margin-top: 6px; }
   .panel:has(#bj-player-hand) #bj-dealer-section .hand-val { font-size: 2.4rem; }
@@ -2446,14 +2478,14 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .sr-3 .bj-sr-hands .sec { font-size: 1.25rem !important; }
 
   /* Roulette result: grow the result number + outcome on taller windows */
-  .panel:has(.r-res-num) .r-res-num { width: 124px; height: 124px; font-size: 3.1rem; }
-  .panel:has(.r-res-num) .result-hl { font-size: 3rem; }
-  .panel:has(.r-res-num) .result-sub { font-size: 1.8rem; }
-  .panel:has(.r-res-num) .res-row,
-  .panel:has(.r-res-num) .game-manifest > div { font-size: 1.15rem; }
-  .panel:has(.r-res-num) .ik,
-  .panel:has(.r-res-num) .iv { font-size: 1.3rem; }
-  .panel:has(.r-res-num) .btn-gold { font-size: 1.6rem; padding: 14px 16px; }
+  .panel:has(.r-res-nums) .r-res-num { width: 124px; height: 124px; font-size: 3.1rem; }
+  .panel:has(.r-res-nums) .result-hl { font-size: 3rem; }
+  .panel:has(.r-res-nums) .result-sub { font-size: 1.8rem; }
+  .panel:has(.r-res-nums) .res-row,
+  .panel:has(.r-res-nums) .game-manifest > div { font-size: 1.15rem; }
+  .panel:has(.r-res-nums) .ik,
+  .panel:has(.r-res-nums) .iv { font-size: 1.3rem; }
+  .panel:has(.r-res-nums) .btn-gold { font-size: 1.6rem; padding: 14px 16px; }
   /* Roulette spin: wheel up to its native 300px (sharp); transient screen. */
   .panel:has(#rwheel) #rwheel { width: 300px; height: 300px; }
 
@@ -2561,7 +2593,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#bj-player-hand) .card.lg .ct-r { font-size: 1.8rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-s { font-size: 1.46rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-r[data-r="10"] { font-size: 1.4rem !important; }
-  .panel:has(#bj-player-hand) .card.lg.back::before { font-size: 4.3rem; }
   /* Split play: ~250px of slack here; push the active hand close to normal-play
      size (118px width ceiling for fan fit), and enlarge the aside hands too. */
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg,
@@ -2574,7 +2605,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .bj-split-active .card.lg .ct-s { font-size: 1.28rem; }
   .panel:has(.bj-split-active) #bj-dealer-section .card.lg .ct-r[data-r="10"],
   .bj-split-active .card.lg .ct-r[data-r="10"] { font-size: 1.24rem !important; }
-  .panel:has(.bj-split-active) #bj-dealer-section .card.lg.back::before { font-size: 3.7rem; }
   .bj-split-active .hand-val { font-size: 2.2rem !important; }
   .bj-split-aside .card.sm { width: 60px; height: 84px; }
   .bj-split-aside .card.sm .csuit { font-size: 1.9rem; }
@@ -2616,10 +2646,10 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .sr-3 .bj-sr-hands .sec { font-size: 1.3rem !important; }
 
   /* Roulette result: tallest windows */
-  .panel:has(.r-res-num) .r-res-num { width: 144px; height: 144px; font-size: 3.6rem; }
-  .panel:has(.r-res-num) .result-hl { font-size: 3.3rem; }
-  .panel:has(.r-res-num) .res-row,
-  .panel:has(.r-res-num) .game-manifest > div { font-size: 1.3rem; }
+  .panel:has(.r-res-nums) .r-res-num { width: 144px; height: 144px; font-size: 3.6rem; }
+  .panel:has(.r-res-nums) .result-hl { font-size: 3.3rem; }
+  .panel:has(.r-res-nums) .res-row,
+  .panel:has(.r-res-nums) .game-manifest > div { font-size: 1.3rem; }
 
   /* Results on the tallest windows: slightly bigger gaps, still leaving room for the chart. */
   .results-panel { gap: 8px !important; }
@@ -2706,7 +2736,6 @@ body.cardback-whale .card.back::before { content: '🐋'; }
   .panel:has(#bj-player-hand) .card.lg .ct-r { font-size: 2rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-s { font-size: 1.6rem; }
   .panel:has(#bj-player-hand) .card.lg .ct-r[data-r="10"] { font-size: 1.55rem !important; }
-  .panel:has(#bj-player-hand) .card.lg.back::before { font-size: 4.7rem; }
   .panel:has(#bj-player-hand) .hand-val { font-size: 3.3rem; }
 
   /* BJ win result: wide + tall: biggest cards */
@@ -2751,6 +2780,11 @@ body.cardback-whale .card.back::before { content: '🐋'; }
 @media (min-width: 1024px) and (max-height: 779px) { .app { zoom: 0.92; } }
 @media (min-width: 1024px) and (max-height: 735px) { .app { zoom: 0.85; } }
 @media (min-width: 1024px) and (max-height: 679px) { .app { zoom: 0.78; } }
+/* Results with an extra row (Ladder and Safety Net days): tighter lines so the page still fits. */
+@media (max-height: 959px) {
+  .results-panel.results-extra .res-row { padding-top: 1px !important; padding-bottom: 1px !important; }
+  .results-panel.results-extra .share-box { line-height: 1.05; padding-top: 2px; padding-bottom: 2px; }
+}
 @media (min-width: 2560px) and (min-height: 1400px) {
   .app { zoom: 1.25; }   /* 960px window → ~1200px, fits 1440px tall */
 }
@@ -2804,6 +2838,7 @@ body.style-classic:not(.theme-olive, .theme-silver, .theme-green) {
 .style-classic .mod-banner:hover { background: linear-gradient(180deg, #f9f1cc, #f0e0a8); color: var(--ink); }
 .style-classic .logo-sub { color: var(--ink); }
 .style-classic :is(.sec, .mod-banner-label, .intro-prog-label, .logo-sub, .bj-bet-slot-lbl, .felt-rules, .results-tier) { text-transform: uppercase; letter-spacing: 0.12em; }
+@media (max-width: 480px) { .style-classic .felt-rules { letter-spacing: 0.04em; } } /* the longest rule has to fit on one line */
 .style-classic .hand-dot:not(.cur) { background: rgba(220,210,182,0.6); border-color: var(--ink); color: #3b3626; }
 .style-classic .hand-dot.won .dot-detail { color: #0b5e20; }
 .style-classic .hand-dot.lost .dot-detail { color: #9c1414; }

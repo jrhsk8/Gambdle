@@ -91,7 +91,7 @@ function screenPoker(){
           ${aiosRow('allIn();pkDeal()', 'pkSkip()')}`
         :`<div class="sec" style="text-align:center"><span class="sec-game-prefix">5 Card Poker · </span>Place Your Bet</div>
           ${chipSel(maxBet(),S.pkBet)}
-          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:12px" onclick="pkDeal()" ${S.pkBet===0?'disabled':''}>Deal ${icon('shuffle',{cls:'btn-icon-gap'})}</button>
+          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:12px" onclick="pkDeal()" ${S.pkBet===0?'disabled':''}>Deal ${icon('cards',{cls:'btn-icon-gap'})}</button>
           <div class="divider"></div>
           <div class="sec">Paytable</div>
           <div class="ptable">${[['Royal Flush','800x'],['Straight Flush','50x'],['Four of a Kind','25x'],['Full House','9x'],['Flush','6x'],['Straight','4x'],['Three of a Kind','3x'],['Two Pair','2x'],['Jacks or Better','1x']].map(([n,p])=>`<span class="pname">${n}</span><span class="ppay">${p}</span>`).join('')}</div>`}

@@ -71,7 +71,7 @@ function screenBorrow(){
     ?`<span style="font-size:.95rem;opacity:0.55"> (min bet: ${cfmt(minC)})</span>`:'';
   return`${hdr('Busted!')}
   <div class="panel borrow-panel" style="text-align:center">
-    <div class="borrow-ico" style="font-size:2.5rem;margin:10px 0 4px;color:var(--gold-hi)">${icon('coins',{fill:true})}</div>
+    <div class="borrow-ico" style="font-size:2.5rem;margin:10px 0 4px;color:var(--gold-hi)">${icon('coins')}</div>
     <div class="result-hl" style="color:var(--lose-felt)">You're broke!</div>
     <div class="result-sub borrow-rem" style="color:var(--lose-felt)">0 chips remaining</div>
     <div class="divider" style="margin:10px 0"></div>
@@ -79,7 +79,7 @@ function screenBorrow(){
       Borrow <b style="color:var(--gold-hi)">${amtTxt} ${chipW}</b>${minNote} to keep playing.<br>
       <span style="font-size:1.1rem;opacity:0.85">Deducted from tomorrow's starting stack.</span>
     </div>
-    <button class="btn-gold btn-lg" onclick="borrowChips()">${icon('coins',{fill:true})} Borrow ${fmt(amt)} chips</button>
+    <button class="btn-gold btn-lg" onclick="borrowChips()">${icon('coins')} Borrow ${fmt(amt)} chips</button>
     <button class="ch-clear" style="margin-top:12px;" onclick="declineBorrow()">✕ Accept defeat → Results</button>
   </div>`;
 }
@@ -106,7 +106,7 @@ function declineBorrow(){
 
 // ─── PLAYER'S CHOICE PICKER ───────────────────────────────────────────────────
 // Icon per modifier type, used on the picker buttons (presets carry a `type`, not an icon).
-const _PC_ICON = { bj:icon('cards'), uth:icon('cowboy-hat'), roulette:icon('target'), cross:icon('shuffle'), choice:icon('dice-five') };
+const _PC_ICON = { bj:icon('cards'), uth:icon('cowboy-hat'), roulette:icon('target'), cross:icon('shuffle'), choice:icon('dice') };
 
 function screenChoice(){
   const choices = pendingPlayersChoice();
@@ -149,18 +149,21 @@ function screenResults(){
   const shareText=buildShareText();
 
   const chartHtml = `
-    <div id="dist-title" class="sec" style="margin-top:6px;margin-bottom:4px">Players by Final Score</div>
+    <div class="dist-head">
+      <div id="dist-title" class="sec" style="margin-top:6px;margin-bottom:4px">Players by Final Score</div>
+      ${_backlogSeed ? '' : '<button id="dist-swap" class="dist-swap" onclick="toggleFriendChart()">Friends</button>'}
+    </div>
     <div id="dist-chart" class="dist-wrap"><div style="color:var(--cream);font-size:0.9rem;padding:12px 0;text-align:center">Loading…</div></div>`;
 
   const high = parseInt(_ls.getItem('gambdle_highscore') || '0');
-  const {emoji,label}=getTier(S.chips);const tier=`${emoji} ${label}`;
+  const {icon:tierIcon,label}=getTier(S.chips);const tier=`${icon(tierIcon)} ${label}`;
   // Daily streak (today counts even though saveState hasn't persisted it yet). Only shown
   // for the live day: a backlog/archive run shouldn't claim a current streak.
   const streak = _backlogSeed ? 0 : computeStreak(getDailySeed(), true).current;
-  const streakHtml = streak >= 1 ? `<div class="results-streak">🔥 ${streak}-Day Streak</div>` : '';
+  const streakHtml = streak >= 1 ? `<div class="results-streak">${icon('flame')} ${streak}-Day Streak</div>` : '';
 
   return `${hdr('Daily Results')}
-  <div class="panel results-panel" style="text-align:center">
+  <div class="panel results-panel${S.ladResult||S.safetyNet?' results-extra':''}" style="text-align:center">
     <div class="results-hero">
       <div class="results-tier" style="color:var(--cream);margin-bottom:2px">${tier}</div>
       <div class="big-chips" style="font-family:var(--px-f);font-size:5rem;line-height:1;color:var(--gold-hi);text-shadow:2px 2px 0 rgba(0,0,0,0.45)">${fmt(S.chips)}</div>
@@ -168,7 +171,7 @@ function screenResults(){
       ${streakHtml}
     </div>
     <div class="game-manifest" style="text-align:left;margin-bottom:6px">
-      ${[[g1Label,g1Net],[g2Label,g2Net],[`${icon('target')} Roulette`,rNet],...(S.ladResult?[[`${icon('ladder')} The Ladder`,S.ladResult.delta]]:[])].map(([lbl,net],i)=>`${i>0?'<div class="gm-sep" style="opacity:0.35"></div>':''}${gameManifestRow(null,lbl,net)}`).join('')}
+      ${[[g1Label,g1Net],[g2Label,g2Net],[`${icon('target')} Roulette`,rNet],...(S.ladResult?[[`${icon('ladder')} The Ladder`,S.ladResult.delta]]:[]),...(S.safetyNet?[[`${icon('lifebuoy')} Safety Net`,S.safetyNet.amt]]:[])].map(([lbl,net],i)=>`${i>0?'<div class="gm-sep" style="opacity:0.35"></div>':''}${gameManifestRow(null,lbl,net)}`).join('')}
       <div class="gm-sep" style="opacity:0.35"></div>
       <div class="res-row" style="display:flex;justify-content:space-between;align-items:baseline;padding:7px 12px">
         <span class="ik">Your all-time high</span><span class="iv">${fmt(Math.max(S.chips, high))}</span>
@@ -308,8 +311,17 @@ function _showHistoryChart(el) {
 // Loads the score chart. If the request fails, or fewer than 10 people have played, it shows the
 // player's own past days. If the server returns an error or nothing, the chart is hidden. This must
 // stay a `function` so other files can find it by name.
-function fetchScoreDistribution(){ return _distMetric.ensure(); } // { mode:'dist'|'history'|'hide', counts? }
-const _distMetric = resultsMetric({
+// Players in a friend group see their friends first (friends.js). `sent` is today's score on its way
+// to the server, if there is one.
+async function fetchScoreDistribution(sent) {
+  const title = document.getElementById('dist-title'), swap = document.getElementById('dist-swap');
+  const friends = _friendChartOn() && await showFriendChart(sent);
+  if (swap) swap.textContent = friends ? 'Everyone' : 'Friends';
+  if (friends) return;
+  if (title) title.textContent = 'Players by Final Score';
+  return _distMetric.ensure();
+}
+const _distMetric = resultsMetric({ // { mode:'dist'|'history'|'hide', counts? }
   elId: 'dist-chart',
   async fetch(seed) {
     const res = await sbFetch('/rest/v1/rpc/get_score_distribution', { method: 'POST', body: { p_seed: seed }, timeout: 5000 });

@@ -32,7 +32,7 @@ function _resetRun(){
   S.uthRedealPtr=27; S.timeTravelUsed=false;
   S.ladPhase='bet'; S.ladBet=0; S.ladFree=false; S.ladIdx=0; S.ladRung=0; S.ladResult=null;
   S.rPhase='bet'; S.rBets=[]; S.rBet=0; S.rPick=null; S.rResult=null; S.rSpin=null; S.rSpin2=null; S.rReSpun=false; S.rSpinAcq=null; S.rUnverified=false;
-  S.borrowUsed=false; S.borrowAmount=0; S.borrowReturnScreen=null; S.pcPick=null; S.forcedMod=null; S.peeksUsed=0; S.peekAt=null;
+  S.borrowUsed=false; S.borrowAmount=0; S.borrowReturnScreen=null; S.pcPick=null; S.safetyNet=null; S.forcedMod=null; S.peeksUsed=0; S.peekAt=null;
   _bjResolving=false;
 }
 
@@ -267,6 +267,78 @@ describe('engine — full run equivalence', () => {
     _driveBJ(200,['stand']); _driveBJ(200,['stand']); _driveBJ(200,['stand']);
     const {expected,out}=_replayOf(mods);
     assertEqual(out.chips, expected);
+  });
+});
+
+// ─── Equivalence: Safety Net and the Lucky suits ──────────────────────────────
+describe('engine: Safety Net equivalence', () => {
+  // Plays all in until something loses, then keeps going. Checks the live chips as well as the score.
+  const bustRun = () => {
+    for(let h=0; h<3; h++) if(S.chips>=10) _driveBJ(S.chips, ['hit','hit','hit','hit','hit','hit']);
+  };
+  it('pays 250 once when a blackjack hand empties the stack, and the replay agrees', () => {
+    _resetRun(); const mods=_modsFor('safety_net');
+    bustRun();
+    assert(S.safetyNet, 'the net paid out');
+    assertEqual(S.safetyNet.amt, 250);
+    assertEqual(S.safetyNet.slot, 'bj');
+    const {expected,out}=_replayOf(mods);
+    assertEqual(out.chips, expected, 'replay == recalcChips');
+    assertEqual(S.chips, expected, 'live chips == recalcChips');
+  });
+  it('pays only once, and a loan still works afterwards', () => {
+    _resetRun(); const mods=_modsFor('safety_net');
+    bustRun();
+    S.chips>=10 && _driveUTH(maxFor('uth',S.chips), [{a:'fold'}]);
+    const paid=JSON.stringify(S.safetyNet);
+    catchBust('uth', 1);
+    assertEqual(JSON.stringify(S.safetyNet), paid, 'second bust pays nothing');
+    const {expected,out}=_replayOf(mods);
+    assertEqual(out.chips, expected);
+  });
+  it('catches a bust in Hold\'em too', () => {
+    _resetRun(); const mods=_modsFor('safety_net');
+    let g=0;
+    while(!S.safetyNet && g++<3){ const a=maxFor('uth',S.chips); _driveUTH(a, [{a:'fold'}]); }
+    // Folding 2/3 of the stack three times leaves 37 or so, so top it off with the last blackjack hands.
+    if(!S.safetyNet) while(!S.safetyNet && S.bjHand<3) _driveBJ(S.chips, ['hit','hit','hit','hit','hit','hit']);
+    assert(S.safetyNet, 'the net paid out');
+    const {expected,out}=_replayOf(mods);
+    assertEqual(out.chips, expected);
+  });
+  it('does nothing after roulette or on other days', () => {
+    _resetRun(); const mods=_modsFor('safety_net');
+    const words=[5,7,11,13];
+    _driveRoulette([[45,1000]], words);
+    assertEqual(S.safetyNet, null, 'roulette never triggers it');
+    const {expected,out}=_replayOf(mods, {0:words});
+    assertEqual(out.chips, expected);
+    _resetRun(); _modsFor({}); S.chips=0; catchBust('bj',1);
+    assertEqual(S.chips, 0, 'no payout without the modifier');
+  });
+});
+
+describe('engine: Lucky suit equivalence', () => {
+  for(const key of ['lucky_spades','lucky_hearts','lucky_diamonds','lucky_clubs']){
+    it(`${key}: odd bets across Blackjack and Hold'em replay to the same chips`, () => {
+      _resetRun(); const mods=_modsFor(key);
+      _driveBJ(37,['stand']); _driveBJ(55,['double']); _driveBJ(101,['hit','stand']);
+      _driveUTH(35,[{a:'raise',mult:4}]); _driveUTH(77,[{a:'check'},{a:'raise',mult:2}]); _driveUTH(51,[{a:'check'},{a:'check'},{a:'raise',mult:1}]);
+      const {expected,out}=_replayOf(mods);
+      assertEqual(out.chips, expected, 'replay == recalcChips');
+      assertEqual(S.chips, expected, 'live chips == recalcChips');
+      for(const h of S.uthHistory) assertEqual(auditOutcome(h, null, {...mods}), h.delta, 'one-hand check agrees');
+    });
+  }
+  it('a split hand boosts each hand by its own cards', () => {
+    _resetRun(); const mods=_modsFor('lucky_spades');
+    _driveBJSplit(75, [['stand'],['stand']]);
+    const {expected,out}=_replayOf(mods);
+    assertEqual(out.chips, expected);
+    S.bjSplitHands.forEach((hand,i)=>{
+      const r=S.bjSplitResults[i];
+      if(r.delta>0) assertEqual(r.delta, Math.round(r.bet*suitBoostFor(getMod,hand)));
+    });
   });
 });
 
