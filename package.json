@@ -2,6 +2,7 @@
   "private": true,
   "scripts": {
     "test": "node tests/harness/run.js",
+    "stamp": "node tests/harness/stamp-version.js",
     "test:webkit": "node tests/harness/webkit-layout.js",
     "screenshots": "node tests/harness/screenshots.js",
     "screenshots:windows": "node tests/harness/window-screenshots.js",

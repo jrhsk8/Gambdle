@@ -60,7 +60,7 @@ const EXCLUDE = {
 // matters at all: anything out of place risks a temporal-dead-zone or a "not defined" at load).
 function fileList() {
   const html = fs.readFileSync(INDEX_HTML, 'utf8');
-  const re = /<script\s+src="src\/([^"]+\.js)"><\/script>/g;
+  const re = /<script\s+src="src\/([^"?]+\.js)(?:\?v=[^"]*)?"><\/script>/g;
   const all = [];
   let m;
   while ((m = re.exec(html))) all.push(m[1]);

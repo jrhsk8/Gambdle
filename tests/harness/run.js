@@ -26,11 +26,10 @@ if (!bundleCheck.fresh) {
   process.exit(1);
 }
 
-// version.txt tells old tabs that a newer version is out (reloadIfOutdated in flow.js).
-const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', '..', f), 'utf8');
-const codeVersion = read('src/core.js').match(/GAME_VERSION = '([^']+)'/)[1];
-if (read('version.txt').trim() !== codeVersion) {
-  console.error(`❌ VERSION: version.txt must say ${codeVersion}, the same as GAME_VERSION in src/core.js`);
+// version.txt and the ?v= on every file in index.html have to match GAME_VERSION. See stamp-version.js.
+const outOfDate = require('./stamp-version').versionProblems();
+if (outOfDate.length) {
+  console.error(`❌ VERSION: ${outOfDate.join(' and ')} doesn't match GAME_VERSION in src/core.js. Run: npm run stamp`);
   process.exit(1);
 }
 
