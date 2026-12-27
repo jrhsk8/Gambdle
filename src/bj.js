@@ -642,7 +642,7 @@ function screenBJ(){
             </div>
           </div>
           ${chipSel(maxBet(),S.bjBet)}
-          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="bjDeal()" ${S.bjBet===0?'disabled':''}>Deal ${icon('cards',{cls:'btn-icon-gap'})}</button>`;})()}
+          <button id="${DOM.dealBtn}" class="btn-gold" style="margin-top:6px" onclick="bjDeal()" ${S.bjBet===0?'disabled':''}>Deal ${icon('shuffle',{cls:'btn-icon-gap'})}</button>`;})()}
     </div>`;
   }
   if(ph==='pick'){
@@ -764,7 +764,7 @@ function screenBJ(){
   const RES_LBL={win:'You Win!',blackjack:'Blackjack!',push:'Push',bust:'You Bust!',lose:'You Lose!'};
   // Name the loss for what it is when the dealer turned over a natural blackjack (the casino peek),
   // so the player understands why the hand ended before they could act.
-  const headline = res.result === 'blackjack' && bjMult === 2 ? `Mega Blackjack! ${icon('diamond')}`
+  const headline = res.result === 'blackjack' && bjMult === 2 ? `Mega Blackjack! ${icon('diamond',{fill:true})}`
     : res.result === 'lose' && isBJ(S.bjDealer) ? 'Dealer Blackjack'
     : RES_LBL[res.result];
   return `${hdr('Blackjack · Result')}

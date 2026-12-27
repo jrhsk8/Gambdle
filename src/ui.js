@@ -69,13 +69,6 @@ function renderCards(cards, sz, animFrom=ANIM_NONE, interval=0, base=0, ex='') {
   }).join('');
 }
 
-// A betting chip: coloured edge with six pairs of stripes, a pressed-in ring, then a smooth face for the
-// number, lit from above. The colours come from the .ch-10 to .ch-1000 rules in styles.css, and the
-// shading (chip-…) from addArtShading() in symbols.js.
-const CHIP_FACE='<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31.5" fill="#14120e"/><circle cx="32" cy="32" r="30.6" fill="var(--c-face)"/>'
-  +[0,60,120,180,240,300].map(a=>`<g transform="rotate(${a} 32 32)"><path fill="var(--c-mark)" d="M26.16 1.96A30.6 30.6 0 0 1 32 1.4L32 8.5A23.5 23.5 0 0 0 27.52 8.93z"/><path fill="var(--c-stripe)" d="M32 1.4A30.6 30.6 0 0 1 37.84 1.96L36.48 8.93A23.5 23.5 0 0 0 32 8.5z"/></g>`).join('')
-  +'<circle cx="32" cy="32" r="30.6" fill="url(#chip-edge)"/><circle cx="32" cy="32" r="24" fill="url(#chip-ring)"/><circle cx="32" cy="32" r="21.8" fill="var(--c-face)"/>'
-  +'<circle cx="32" cy="32" r="21.8" fill="url(#chip-dome)"/><circle cx="32" cy="32" r="21.4" fill="none" stroke="#fff" stroke-width=".7" opacity=".28"/></svg>';
 // betAmtHTML (optional) overrides the contents of the bet-amount box; when omitted it shows the
 // default "Bet <value>" readout (#bv). UTH passes its Ante+Blind+total summary here instead.
 function chipSel(maxC,curBet,denoms,extraBtn='',betAmtHTML){
@@ -83,7 +76,7 @@ function chipSel(maxC,curBet,denoms,extraBtn='',betAmtHTML){
   // chip_div day: collapse to a single chip worth `div` internally (shown as "1"), wearing the grey
   // 10-chip's look. data-v / addChip stay in internal units, so all the bet-cap math is unchanged.
   const ds = div>1 ? [div] : (denoms||[10,25,50,100,250,500,1000]);
-  const btns=ds.map(d=>`<button class="chbtn ${div>1?'ch-10':'ch-'+d}" data-v="${d}" onclick="addChip(${d})" ${curBet+d>maxC?'disabled':''}>${CHIP_FACE}<span>${div>1?d/div:d}</span></button>`).join('');
+  const btns=ds.map(d=>`<button class="chbtn ${div>1?'ch-10':'ch-'+d}" data-v="${d}" onclick="addChip(${d})" ${curBet+d>maxC?'disabled':''}><span>${div>1?d/div:d}</span></button>`).join('');
   // Uses the same HTML as betInlay so the bet box looks identical on every screen. #bv is the
   // number that gets updated as the bet changes.
   const amt=betAmtHTML!=null?betAmtHTML
@@ -159,7 +152,7 @@ function modBannerHTML(slim=false){
   return `<div class="mod-banner${slim?' mod-banner-slim':''}" onclick="showActiveModInfo()" title="View modifier details">
     <div class="mod-banner-l">
       <div class="mod-banner-label">Today's modifier</div>
-      <div class="mod-banner-title">${icon('star')} ${modTitle}</div>
+      <div class="mod-banner-title">${icon('sparkle', { fill: true, cls: 'mod-star' })} ${modTitle}</div>
     </div>
     <div class="mod-banner-r">${suitSpans(modDesc||'')}</div>
   </div>`;

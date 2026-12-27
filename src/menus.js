@@ -185,7 +185,7 @@ function showModSubmenu(trigger, action) {
     {key:'uth',      label:"♠ Hold'em"},
     {key:'cross',    label:`${icon('shuffle')} Cross-Game`},
     {key:'roulette', label:`${icon('target')} Roulette`},
-    {key:'choice',   label:`${icon('dice')} Player's Choice`},
+    {key:'choice',   label:`${icon('dice-five')} Player's Choice`},
   ];
   const rows = cats.map(c => ({
     label: c.label,
@@ -207,7 +207,7 @@ function showModifierPopup(key) {
   if (!m) return;
   const content = `<div style="font-size:1.15rem;color:var(--ink);line-height:1.55">${suitSpans(m.desc)}</div>` +
     (m.devNote ? `<div class="divider" style="margin:14px 0 10px"></div><div style="font-size:1rem;color:var(--shadow);line-height:1.5"><b>Dev Note:</b> ${m.devNote}</div>` : '');
-  _openInfoModal(`${icon('star')} ${m.title}`, content, 'modifier');
+  _openInfoModal(`${icon('sparkle')} ${m.title}`, content, 'modifier');
 }
 
 // Clicking the gold banner explains today's modifier. It uses getMod so that it also works for
@@ -217,7 +217,7 @@ function showActiveModInfo() {
   const title = getMod('title');
   if (!title) return;
   const desc = suitSpans(getMod('desc') || ''), more = suitSpans(getMod('more') || '');
-  _openInfoModal(`${icon('star')} ${title}`,
+  _openInfoModal(`${icon('sparkle')} ${title}`,
     `<div style="font-size:1.15rem;color:var(--ink);line-height:1.55">${desc}${more ? `<div style="margin-top:10px">${more}</div>` : ''}</div>`, 'modifier');
 }
 
@@ -237,7 +237,7 @@ function toggleMenu(which, trigger) {
       { label: '↺ Reset Run', action: 'devReset()' },
       { label: `${icon('chart-bar')} Player Stats`, action: `goTo('devstats')` },
       { label: `${icon('target')} Retention`, action: `goTo('retention')` },
-      { label: `${icon('gear')} Devices`, action: `goTo('devices')` },
+      { label: `${icon('ruler')} Devices`, action: `goTo('devices')` },
       { label: `${icon('chart-bar')} Seed Checker`, action: `goTo('seedcheck')` },
       { sep: true },
       { label: 'Jump to', opens: 'showJumpSubmenu(this)' },
@@ -249,7 +249,7 @@ function toggleMenu(which, trigger) {
       { label: 'Force Modifier', opens: 'showModSubmenu(this)', attrs: 'id="dd-mod-trigger"' },
       { sep: true },
       { label: `${icon('lightbulb')} Test Tutorial`, toggle: 'devToggleTestTutorial()', checked: _testTutorial(), id: 'dev-test-tutorial-cb' },
-      { label: `${icon('gear')} Layout Debug`, toggle: 'devToggleLayoutDebug()', checked: document.body.classList.contains('layout-debug'), id: 'dev-layout-debug-cb' },
+      { label: `${icon('ruler')} Layout Debug`, toggle: 'devToggleLayoutDebug()', checked: document.body.classList.contains('layout-debug'), id: 'dev-layout-debug-cb' },
     ];
     el.innerHTML = _renderDDItems(rows);
   } else if (which === 'file') {
@@ -264,10 +264,10 @@ function toggleMenu(which, trigger) {
       { sep: true },
       { label: `${icon('envelope')} Send Feedback`, action: 'showFeedbackDialog()' },
       { sep: true },
-      { label: `${icon('gear')} Preferences`, opens: 'showPrefsSubmenu(this)' },
+      { label: `${icon('ruler')} Preferences`, opens: 'showPrefsSubmenu(this)' },
       { sep: true },
       { label: `${icon('user')} Player Profile`, action: 'showProfile()', keepOpen: true },
-      { label: `${icon('chip')} About Gambdle`, action: 'showAbout()', keepOpen: true },
+      { label: `${icon('sparkle')} About Gambdle`, action: 'showAbout()', keepOpen: true },
     ];
     el.innerHTML = _renderDDItems(rows);
   } else {
@@ -280,7 +280,7 @@ function toggleMenu(which, trigger) {
       { sep: true },
       { label: `${icon('cards')} Poker Hands`, action: "showInfo('hands')" },
       { sep: true },
-      { label: `${icon('star')} Daily Modifiers`, opens: "showModSubmenu(this,'showModifierPopup')" },
+      { label: `${icon('sparkle')} Daily Modifiers`, opens: "showModSubmenu(this,'showModifierPopup')" },
       { sep: true },
       { label: `${icon('lightbulb')} Tips: ${getPref('tutorial_off') ? 'Off' : 'On'}`, action: 'toggleTutorial()', stopProp: true },
     ];
@@ -356,7 +356,7 @@ function applyPrefs(){
   document.body.classList.toggle('felt-maroon', (p.felt||'default')==='maroon' && !!p.maroon_felt_unlocked);
   document.body.classList.toggle('deck-emoji',  (p.deck||'default')==='emoji'  && !!p.deck_emoji_unlocked);
   const theme=p.theme||'default';
-  document.body.classList.toggle('style-classic', p.style==='classic');
+  document.body.classList.add('style-classic'); // the only look. styles.css still splits it into a base and these overrides
   document.body.classList.toggle('theme-olive',  theme==='olive');
   document.body.classList.toggle('theme-silver', theme==='silver');
   document.body.classList.toggle('theme-green',  theme==='green' && !!p.green_theme_unlocked);
@@ -368,7 +368,6 @@ function _prefItem(key,id,label){
 }
 function showPrefsSubmenu(trigger){
   const pickers = [
-    { key:'style',    label:'Style' },
     { key:'deck',     label:'Deck' },
     { key:'cardback', label:'Card Back' },
     { key:'felt',     label:'Felt' },
@@ -384,14 +383,12 @@ function showPrefsSubmenu(trigger){
 }
 function resetAllPrefs(){
   const p=getPrefs();
-  ['four_color','mute','style','cardback','deck','felt','theme'].forEach(k=>delete p[k]);
+  ['four_color','mute','cardback','deck','felt','theme'].forEach(k=>delete p[k]);
   _ls.setItem(PREFS_KEY,JSON.stringify(p));
   applyPrefs();
-  _fitModBanner(); // the style may have changed
   closeDropdowns();
 }
 const PICKER_ITEMS = {
-  style:    { pref:'style',    options:[{val:'default',label:'Windows XP'},{val:'classic',label:'Classic'}]},
   deck:     { pref:'deck',     options:[{val:'default',label:'Default'},{val:'emoji',label:'Emoji',lock:'deck_emoji_unlocked',hint:`${icon('lock')} 3500+`}]},
   cardback: { pref:'cardback', options:[{val:'default',label:'Default'},{val:'orange',label:'Orange',lock:'orange_back_unlocked',hint:`${icon('lock')} 1500+`},{val:'whale',label:'Whale 🐋',lock:'whale_back_unlocked',hint:`${icon('lock')} 5000+`},{val:'gold',label:'Golden',lock:'golden_back_unlocked',hint:`${icon('lock')} 10000+`}]},
   felt:     { pref:'felt',     options:[{val:'default',label:'Green'},{val:'maroon',label:'Maroon',lock:'maroon_felt_unlocked',hint:`${icon('lock')} 2500+`}]},
@@ -409,7 +406,6 @@ function _showPickerSub(pickerKey,trigger){
 function setPick(pickerKey,val){
   setPref(PICKER_ITEMS[pickerKey].pref,val);
   applyPrefs();
-  if(pickerKey==='style') _fitModBanner(); // the two styles use different fonts
   if (_isMobile()) {
     const t=document.querySelector(`[data-picker="${pickerKey}"]`);
     if(t){ t.classList.remove('dd-item--open-2'); _showPickerSub(pickerKey,t); }
@@ -418,13 +414,6 @@ function setPick(pickerKey,val){
     const t=document.querySelector(`.dd-sub1 [data-picker="${pickerKey}"]`);
     if(t)_showPickerSub(pickerKey,t);
   }
-}
-// The button in the "what's new" pop-up. The pop-up stays open, so the same button switches back.
-function toggleStyle(btn){
-  const toClassic=getPref('style')!=='classic';
-  setPick('style',toClassic?'classic':'default');
-  btn.textContent=toClassic?'Use the new look':'Use the old look';
-  _updateBalloonPosition(); // the window can change size with the font
 }
 // Maps preference key to the checkbox element ID so togglePref can sync the checkbox state.
 const PREF_CB_IDS={four_color:'pref-4color',mute:'file-mute-cb'};

@@ -71,7 +71,7 @@ function screenBorrow(){
     ?`<span style="font-size:.95rem;opacity:0.55"> (min bet: ${cfmt(minC)})</span>`:'';
   return`${hdr('Busted!')}
   <div class="panel borrow-panel" style="text-align:center">
-    <div class="borrow-ico" style="font-size:2.5rem;margin:10px 0 4px;color:var(--gold-hi)">${icon('coins')}</div>
+    <div class="borrow-ico" style="font-size:2.5rem;margin:10px 0 4px;color:var(--gold-hi)">${icon('coins',{fill:true})}</div>
     <div class="result-hl" style="color:var(--lose-felt)">You're broke!</div>
     <div class="result-sub borrow-rem" style="color:var(--lose-felt)">0 chips remaining</div>
     <div class="divider" style="margin:10px 0"></div>
@@ -79,7 +79,7 @@ function screenBorrow(){
       Borrow <b style="color:var(--gold-hi)">${amtTxt} ${chipW}</b>${minNote} to keep playing.<br>
       <span style="font-size:1.1rem;opacity:0.85">Deducted from tomorrow's starting stack.</span>
     </div>
-    <button class="btn-gold btn-lg" onclick="borrowChips()">${icon('coins')} Borrow ${fmt(amt)} chips</button>
+    <button class="btn-gold btn-lg" onclick="borrowChips()">${icon('coins',{fill:true})} Borrow ${fmt(amt)} chips</button>
     <button class="ch-clear" style="margin-top:12px;" onclick="declineBorrow()">✕ Accept defeat → Results</button>
   </div>`;
 }
@@ -106,7 +106,7 @@ function declineBorrow(){
 
 // ─── PLAYER'S CHOICE PICKER ───────────────────────────────────────────────────
 // Icon per modifier type, used on the picker buttons (presets carry a `type`, not an icon).
-const _PC_ICON = { bj:icon('cards'), uth:icon('cowboy-hat'), roulette:icon('target'), cross:icon('shuffle'), choice:icon('dice') };
+const _PC_ICON = { bj:icon('cards'), uth:icon('cowboy-hat'), roulette:icon('target'), cross:icon('shuffle'), choice:icon('dice-five') };
 
 function screenChoice(){
   const choices = pendingPlayersChoice();
@@ -114,7 +114,7 @@ function screenChoice(){
   if(!choices) return screenIntro();
   const cards = choices.map(c=>`
     <button class="pc-option" onclick="pickModifier('${c.key}')">
-      <span class="pc-icon">${_PC_ICON[c.type]||icon('star')}</span>
+      <span class="pc-icon">${_PC_ICON[c.type]||icon('sparkle')}</span>
       <span class="pc-text">
         <span class="pc-title">${c.title}</span>
         <span class="pc-desc">${c.desc}</span>
@@ -156,11 +156,11 @@ function screenResults(){
     <div id="dist-chart" class="dist-wrap"><div style="color:var(--cream);font-size:0.9rem;padding:12px 0;text-align:center">Loading…</div></div>`;
 
   const high = parseInt(_ls.getItem('gambdle_highscore') || '0');
-  const {icon:tierIcon,label}=getTier(S.chips);const tier=`${icon(tierIcon)} ${label}`;
+  const {emoji,label}=getTier(S.chips);const tier=`${emoji} ${label}`;
   // Daily streak (today counts even though saveState hasn't persisted it yet). Only shown
   // for the live day: a backlog/archive run shouldn't claim a current streak.
   const streak = _backlogSeed ? 0 : computeStreak(getDailySeed(), true).current;
-  const streakHtml = streak >= 1 ? `<div class="results-streak">${icon('flame')} ${streak}-Day Streak</div>` : '';
+  const streakHtml = streak >= 1 ? `<div class="results-streak">🔥 ${streak}-Day Streak</div>` : '';
 
   return `${hdr('Daily Results')}
   <div class="panel results-panel${S.ladResult||S.safetyNet?' results-extra':''}" style="text-align:center">

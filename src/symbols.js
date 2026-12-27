@@ -4,7 +4,7 @@
 // the list in supabase/friends.sql.
 
 // ─── SHADING ────────────────────────────────────────────────────────────────
-// Pictures here and in icons.js are drawn with flat colours and a black SYMBOL_LINE. finishArt() then
+// The pictures below are drawn with flat colours and a black SYMBOL_LINE. finishArt() then
 // gives them the soft Windows XP look: each shape is shaded from light to dark, and its outline
 // becomes a thin, darker version of its own colour.
 const SYMBOL_LINE = 'stroke="#1a1814" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"';
@@ -31,10 +31,7 @@ function finishArt(art) {
 // The shading itself, once per colour, in a hidden SVG the pictures refer to.
 function addArtShading() {
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${[..._shades].map(c =>
-    `<linearGradient id="sh${c.slice(1)}" x2="0.25" y2="1"><stop stop-color="${_tint(c, 0.3)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${_tint(c, -0.22)}"/></linearGradient>`).join('')}
-    <linearGradient id="chip-edge" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
-    <linearGradient id="chip-ring" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".55"/><stop offset=".55" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".25"/></linearGradient>
-    <radialGradient id="chip-dome" cy=".22" r=".85"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs></svg>`);
+    `<linearGradient id="sh${c.slice(1)}" x2="0.25" y2="1"><stop stop-color="${_tint(c, 0.3)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${_tint(c, -0.22)}"/></linearGradient>`).join('')}</defs></svg>`);
 }
 
 const SYMBOLS = {
@@ -68,3 +65,4 @@ function symbolHTML(key, cls = '') {
   const s = SYMBOLS[key];
   return `<svg class="sym ${cls}" viewBox="0 0 32 32" role="img" aria-label="${s ? s.name : ''}">${s ? s.art : ''}</svg>`;
 }
+addArtShading();

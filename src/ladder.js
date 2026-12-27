@@ -203,9 +203,9 @@ const _LAD_PHASE = {
     },
   },
   done: {
-    head: () => ({ crash: `<span class="lad-hl lad-hl-bad">${icon('x-circle')} Crashed!</span>`,
-                    cash:  `<span class="lad-hl lad-hl-good">${icon('coins')} Cashed out!</span>`,
-                    top:   `<span class="lad-hl lad-hl-good">${icon('crown')} Top of the ladder!</span>` }[S.ladResult.result]),
+    head: () => ({ crash: `<span class="lad-hl lad-hl-bad">${icon('x-circle',{fill:true})} Crashed!</span>`,
+                    cash:  `<span class="lad-hl lad-hl-good">${icon('coins',{fill:true})} Cashed out!</span>`,
+                    top:   `<span class="lad-hl lad-hl-good">${icon('crown',{fill:true})} Top of the ladder!</span>` }[S.ladResult.result]),
     strip: () => _ladStripCells(S.ladResult.result === 'crash'),
     readout: () => {
       const r = S.ladResult, box = _ladBox;

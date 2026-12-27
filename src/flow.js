@@ -194,7 +194,7 @@ function _resultPanel(dotsHTML, delta, headlineHTML, noteHTML, detailHTML, btnAc
 // The label and action for the continue button on a card game's result screen: Game Over if busted,
 // Next Hand if there are hands left, otherwise the next game.
 function resultAdvanceBtn(isLast, nextScreen) {
-  if (isChipBusted()) return { text: `Game Over ${icon('skull')}`, action: "advanceTo('results')" };
+  if (isChipBusted()) return { text: `Game Over ${icon('skull',{fill:true})}`, action: "advanceTo('results')" };
   // Hands left, but nothing legal to bet on them (see _noLegalBet): label the button for where the
   // run actually goes next instead of promising a hand the player can't play.
   if (!isLast && !_noLegalBet(S.screen)) return { text: 'Next Hand →',  action: 'advanceHand()' };

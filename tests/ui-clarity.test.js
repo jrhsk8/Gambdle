@@ -50,43 +50,20 @@ describe('score chart — ranges and the "You" bar', () => {
   });
 });
 
-describe('Style preference', () => {
-  it('Windows XP is the default, Classic is a choice, and Reset All goes back', () => {
+describe('Look', () => {
+  it('there is one look, with no Style setting', () => {
     const keep = _ls.getItem(PREFS_KEY);
     try {
-      _ls.setItem(PREFS_KEY, '{}'); applyPrefs();
-      assert(!document.body.classList.contains('style-classic'), 'default');
-      setPick('style', 'classic');
-      assert(document.body.classList.contains('style-classic'), 'classic on'); assertEqual(getPref('style'), 'classic');
-      resetAllPrefs();
-      assert(!document.body.classList.contains('style-classic'), 'reset');
+      _ls.setItem(PREFS_KEY, JSON.stringify({ style: 'default' })); applyPrefs();
+      assert(document.body.classList.contains('style-classic'), 'the old look, whatever was saved');
+      assert(!PICKER_ITEMS.style, 'no Style picker');
     } finally { keep === null ? _ls.removeItem(PREFS_KEY) : _ls.setItem(PREFS_KEY, keep); applyPrefs(); }
   });
   it('the table is green or maroon, never blue', () => {
     assertDeepEqual(PICKER_ITEMS.felt.options.map(o => o.label), ['Green', 'Maroon']);
   });
-  it('the "new look" note offers both links', () => {
-    assert(WHATS_NEW.body.includes('toggleStyle(this)')); assert(WHATS_NEW.body.includes('showFeedbackDialog()')); assert(WHATS_NEW.body.includes('Preferences → Style'));
-  });
-});
-
-// ─── Style button in the "what's new" note ────────────────────────────────────
-describe('toggleStyle()', () => {
-  it('switches to the old look and back, and says what it will do next', () => {
-    const saved = getPref('style'), btn = document.createElement('a');
-    try {
-      setPick('style', 'default');
-      toggleStyle(btn);
-      assertEqual(getPref('style'), 'classic'); assert(document.body.classList.contains('style-classic'));
-      assertEqual(btn.textContent, 'Use the new look');
-      toggleStyle(btn);
-      assertEqual(getPref('style'), 'default'); assert(!document.body.classList.contains('style-classic'));
-      assertEqual(btn.textContent, 'Use the old look');
-    } finally { setPref('style', saved); applyPrefs(); }
-  });
-  it('Reset All goes back to the new look', () => {
-    const saved = getPrefs();
-    try { setPick('style', 'classic'); resetAllPrefs(); assert(!document.body.classList.contains('style-classic')); }
-    finally { _ls.setItem(PREFS_KEY, JSON.stringify(saved)); applyPrefs(); }
+  it('the update note says the old look is back and links to feedback', () => {
+    assert(/old look back/i.test(WHATS_NEW.body)); assert(WHATS_NEW.body.includes('showFeedbackDialog()'));
+    assert(!/—/.test(WHATS_NEW.title + WHATS_NEW.body), 'no em dashes');
   });
 });

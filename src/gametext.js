@@ -72,15 +72,12 @@ const TUTORIAL_OFF_NOTE =
 // New players don't see the current note, only later ones.
 const WHATS_NEW = {
   enabled: true,
-  id: 'v1.106',
-  title: "What's new in Gambdle",
-  body: `<ul class="xpb-list">
-      <li><b>New look:</b> Gambdle has a new look! Prefer the old one? Use the button below, or pick Classic in File → Preferences → Style.</li>
-      <li><b>Friends:</b> Invite your friends to a group! Find out who the real high rollers are.</li>
-      <li><b>New modifiers:</b> Safety Net and four Lucky Suits join the daily mix.</li>
-    </ul>
-    <div class="xpb-links"><a onclick="toggleStyle(this)">Use the old look</a><a onclick="dismissPopup();showFriends()">Open Friends</a></div>
-    What do you think? <a class="xpb-text" onclick="dismissPopup();showFeedbackDialog()">Send feedback</a>`,
+  id: 'v1.109',
+  title: "The old look is back!",
+  body: `I updated the look of Gambdle and it wasn't well received, so I've brought the old look back.<br><br>
+    Enjoy a few new daily mods and the friends system!
+    <div class="xpb-links"><a onclick="dismissPopup();showFeedbackDialog()">Send feedback</a><a onclick="dismissPopup();showFriends()">Open Friends</a></div>
+    Thank you for sharing your feedback as always!`,
 };
 
 // ─── ABOUT GAMBDLE ──────────────────────────────────────────────────────────
@@ -115,7 +112,7 @@ const INFO_SECTIONS = {
     title: 'How to Play',
     body: `<div><b>♠ Gambdle</b> is a daily casino game. Everyone gets the exact same shuffles. You start with <b>1,000 chips</b>, play two card games, then finish with one random, unseeded spin of the roulette wheel. Your final chip count is your score.</div>
       <div>A new game drops every day at midnight <b>Arizona time</b> (MST, no daylight saving). Compare your score on the leaderboard.</div>
-      <div><b>${icon('star')} Daily Modifier:</b> Every day has a special rule that changes the game for everyone, like boosted payouts or extra betting options. Look for the yellow bar at the top of each game screen.</div>`
+      <div><b>${icon('sparkle')} Daily Modifier:</b> Every day has a special rule that changes the game for everyone, like boosted payouts or extra betting options. Look for the gold banner at the top of each game screen.</div>`
   },
   bj: {
     title: `${icon('cards')} Blackjack`,

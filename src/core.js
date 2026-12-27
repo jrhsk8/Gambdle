@@ -15,7 +15,7 @@
 // Set browser tab title
 document.title = "♠️ Gambdle";
 
-const GAME_VERSION = 'v1.108';
+const GAME_VERSION = 'v1.109';
 
 // Storage wrapper: tries localStorage, falls back to sessionStorage (private browsing).
 // State survives tab refreshes in either case; sessionStorage clears when the tab closes.
@@ -177,8 +177,8 @@ const GAME2 = _ls.getItem('gambdle_dev_game2') || 'uth';
 // meta.icon is HTML. meta.shareIcon has to be plain text because it goes in the copied share text.
 const GAMES = {
   bj:      { meta: { icon: icon('cards'),  shareIcon: '🃏', name: 'Blackjack',             short: 'Blackjack',    desc: '3 hands · Hit, Stand, Double, Split' }, phaseKey: 'bjPhase',  betKey: 'bjBet',   handKey: 'bjHand', historyKey: 'bjHistory', txKey: 'bj' },
-  uth:     { meta: { icon: icon('spade'),  shareIcon: '♠',  name: "Ultimate Texas Hold'em", short: "Hold'em",      desc: '3 hands · Ante, Blind & Play' },        phaseKey: 'uthPhase', betKey: 'uthAnte', handKey: 'uthHand', historyKey: 'uthHistory', txKey: 'uth' },
-  poker:   { meta: { icon: icon('spade'),  shareIcon: '♠',  name: '5 Card Poker',           short: '5 Card Poker', desc: '3 hands · Jacks or Better' },           phaseKey: 'pkPhase',  betKey: 'pkBet',   handKey: 'pkHand', historyKey: 'pkHistory', txKey: 'pk' },
+  uth:     { meta: { icon: '♠',            shareIcon: '♠',  name: "Ultimate Texas Hold'em", short: "Hold'em",      desc: '3 hands · Ante, Blind & Play' },        phaseKey: 'uthPhase', betKey: 'uthAnte', handKey: 'uthHand', historyKey: 'uthHistory', txKey: 'uth' },
+  poker:   { meta: { icon: '♠',            shareIcon: '♠',  name: '5 Card Poker',           short: '5 Card Poker', desc: '3 hands · Jacks or Better' },           phaseKey: 'pkPhase',  betKey: 'pkBet',   handKey: 'pkHand', historyKey: 'pkHistory', txKey: 'pk' },
   ladder:  { meta: { icon: icon('ladder'), shareIcon: '🪜', name: 'The Ladder',             short: 'The Ladder',   desc: '1 run · Higher or lower, ties lose' },  phaseKey: 'ladPhase', betKey: 'ladBet', txKey: 'lad' },
   roulette:{ phaseKey: 'rPhase', betKey: 'rBet', txKey: 'r' },
 };
@@ -348,13 +348,12 @@ const isBJ=cs=>cs.length===2&&hVal(cs)===21;
 // ─── GLOBAL STATE ───────────────────────────────────────────
 const START_CHIPS=1000;
 const BORROW_AMOUNT=50; // chips loaned to a busted player; deducted from next day's starting stack
-// `icon` is for the results screen, and `emoji` for the text that gets shared.
 const CHIP_TIERS=[
-  {min:2500,emoji:'🐋',icon:'whale',  label:'Whale'},
-  {min:1500,emoji:'💎',icon:'diamond',label:'High Roller'},
-  {min:1000,emoji:'🎓',icon:'cap',    label:'Apprentice'},
-  {min:1,   emoji:'😢',icon:'sad',    label:'Survivor'},
-  {min:0,   emoji:'🤡',icon:'clown',  label:'Bozo'},
+  {min:2500,emoji:'🐋',label:'Whale'},
+  {min:1500,emoji:'💎',label:'High Roller'},
+  {min:1000,emoji:'🎓',label:'Apprentice'},
+  {min:1,   emoji:'😢',label:'Survivor'},
+  {min:0,   emoji:'🤡',label:'Bozo'},
 ];
 // Always returns a tier: fallback to the last entry so NaN/negative chips never return undefined.
 function getTier(chips){return CHIP_TIERS.find(t=>chips>=t.min)||CHIP_TIERS[CHIP_TIERS.length-1];}
