@@ -2886,6 +2886,10 @@ body.style-classic:not(.theme-olive, .theme-silver, .theme-green) {
   --title-grad: linear-gradient(180deg, #8fb6f2 0%, #3a82e8 4%, #1060d4 36%, #0a50c0 62%, #1262d4 78%, #0840a0 100%);
 }
 .style-classic .tb-icon { background: none; color: #fff; }
+/* Gold spaced capitals for the Player's Choice and Ladder headings, as before. */
+.style-classic .pc-head { font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-hi); }
+.style-classic .lad-hl { font-size: 1.7rem; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
+.style-classic .lad-hl:not(.lad-hl-bad, .lad-hl-good) { color: var(--gold-hi); }
 /* The small title bar buttons from before, with letters for the symbols. */
 .style-classic .tb-btns { gap: 3px; }
 .style-classic .tb-btn {
